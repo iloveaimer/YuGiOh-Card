@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { YGOPRODECK_FRAME, parseOcgType, toPendulumType } from '../ocgData.js';
+import { YGOPRODECK_FRAME, fromYgocdb, fromYgoprodeck, parseOcgType, toPendulumType } from '../ocgData.js';
 
 test('百鸽普通灵摆的卡类为 normal', () => {
   const TYPE_PENDULUM = 0x1000000;
@@ -30,4 +30,44 @@ test('两种数据源对通常灵摆产出一致的 pendulumType', () => {
   const fromYgocdb = toPendulumType(parseOcgType(0x1000000, 'sc').cardType);
   const fromYgoprodeck = YGOPRODECK_FRAME.normal_pendulum[1];
   assert.equal(fromYgocdb, fromYgoprodeck);
+});
+
+test('超量灵摆取低字节为阶级，两个数据源均清空星级和箭头', () => {
+  const cn = fromYgocdb({ data: { type: 0x1800021, level: 0x07070004, race: 8192 } }, 'sc', 'cn');
+  const en = fromYgoprodeck({ frameType: 'xyz_pendulum', level: 4, scale: 7 });
+  for (const card of [cn, en]) {
+    assert.equal(card.rank, 4);
+    assert.equal(card.level, 0);
+    assert.equal(card.pendulumScale, 7);
+    assert.equal(card.pendulumType, 'xyz-pendulum');
+    assert.deepEqual(card.arrowList, []);
+  }
+  assert.equal(cn.monsterType, '龙族/超量/灵摆/效果');
+});
+
+test('通常灵摆保留灵摆标签，连接箭头按方向解析，魔法清除怪兽标记', () => {
+  const normal = fromYgocdb({ data: { type: 0x1000011, race: 8192 } }, 'sc');
+  assert.equal(normal.monsterType, '龙族/灵摆/通常');
+  const link = fromYgocdb({ data: { type: 0x4000021 }, text: { types: '[↑][↙]' } }, 'sc');
+  assert.deepEqual(link.arrowList, [1, 6]);
+  const spell = fromYgocdb({ data: { type: 0x10002 } }, 'sc');
+  assert.equal(spell.icon, 'quick-play');
+  assert.equal(spell.atkBar, false);
+  assert.equal(spell.pendulumScale, 0);
+  assert.deepEqual(spell.arrowList, []);
+});
+
+test('星光体优先用卡名读音和假名种族，保留没有日文读音的效果原文', () => {
+  const record = {
+    data: { type: 0x21, race: 2, level: 3 },
+    jp_name: '封印されしエクゾディア',
+    jp_ruby: 'ふういんされしエクゾディア',
+    text: { desc: '原文' },
+  };
+  const card = fromYgocdb(record, 'astral');
+  assert.equal(card.name, record.jp_ruby);
+  assert.equal(card.monsterType, 'マホウツカイゾク/コウカ');
+  assert.equal(card.description, '原文');
+  assert.equal(fromYgocdb(record, 'jp').name, record.jp_name);
+  assert.equal(fromYgocdb({ ...record, jp_ruby: '' }, 'astral').name, record.jp_name);
 });

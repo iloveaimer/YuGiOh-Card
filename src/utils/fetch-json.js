@@ -1,26 +1,31 @@
-// 超时范围覆盖响应头与响应体，避免服务端只发 headers 后挂起 body 时加载态常驻。
-// 相同 URL 与参数的在途请求合并为一个，避免连点或语言切换发出重复网络请求。
+// 超时覆盖响应体。带有独立取消信号的请求不共享 Promise，以免误取消其他调用者。
 export const FETCH_TIMEOUT = 8000;
-
 const fetchInFlight = new Map();
 
-export const fetchJsonWithTimeout = async (url, options = {}, timeout = FETCH_TIMEOUT) => {
-  const key = `${url}|${JSON.stringify(options)}`;
-  if (fetchInFlight.has(key)) return fetchInFlight.get(key);
-  const task = (async () => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeout);
-    try {
-      const resp = await fetch(url, { ...options, signal: controller.signal });
-      return await resp.json();
-    } finally {
-      clearTimeout(timer);
+async function requestJson(url, options, timeout) {
+  const controller = new AbortController();
+  const signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal;
+  const timer = setTimeout(() => controller.abort(), timeout);
+  try {
+    const response = await fetch(url, { ...options, signal });
+    if (response.ok === false) {
+      throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
     }
-  })();
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function fetchJsonWithTimeout(url, options = {}, timeout = FETCH_TIMEOUT) {
+  if (Object.keys(options).length) return requestJson(url, options, timeout);
+  const key = `${timeout}|${url}`;
+  if (fetchInFlight.has(key)) return fetchInFlight.get(key);
+  const task = requestJson(url, options, timeout);
   fetchInFlight.set(key, task);
   try {
     return await task;
   } finally {
     fetchInFlight.delete(key);
   }
-};
+}

@@ -5,6 +5,15 @@
 
 // 种族位掩码 → 各种族名（百鸽 race 字段）
 export const RACE_MAP = {
+  // 星光体字体只覆盖假名和极少数汉字，种族和分类直接使用读音。
+  astral: {
+    1: 'センシゾク', 2: 'マホウツカイゾク', 4: 'テンシゾク', 8: 'アクマゾク', 16: 'アンデットゾク',
+    32: 'キカイゾク', 64: 'ミズゾク', 128: 'ホノオゾク', 256: 'ガンセキゾク', 512: 'チョウジュウゾク',
+    1024: 'ショクブツゾク', 2048: 'コンチュウゾク', 4096: 'カミナリゾク', 8192: 'ドラゴンゾク',
+    16384: 'ケモノゾク', 32768: 'ジュウセンシゾク', 65536: 'キョウリュウゾク', 131072: 'サカナゾク',
+    262144: 'カイリュウゾク', 524288: 'ハチュウルイゾク', 1048576: 'サイキックゾク',
+    2097152: 'ゲンリュウゾク', 4194304: 'サイバースゾク', 8388608: 'ゲンシンジュウゾク', 16777216: 'ソウゾウシンゾク',
+  },
   sc: { 1: '战士族', 2: '魔法师族', 4: '天使族', 8: '恶魔族', 16: '不死族', 32: '机械族', 64: '水族', 128: '炎族', 256: '岩石族', 512: '鸟兽族', 1024: '植物族', 2048: '昆虫族', 4096: '雷族', 8192: '龙族', 16384: '兽族', 32768: '兽战士族', 65536: '恐龙族', 131072: '鱼族', 262144: '海龙族', 524288: '爬虫类族', 1048576: '念动力族', 2097152: '幻龙族', 4194304: '电子界族', 8388608: '幻神兽族', 16777216: '创造神族' },
   tc: { 1: '戰士族', 2: '魔法師族', 4: '天使族', 8: '惡魔族', 16: '不死族', 32: '機械族', 64: '水族', 128: '炎族', 256: '岩石族', 512: '鳥獸族', 1024: '植物族', 2048: '昆蟲族', 4096: '雷族', 8192: '龍族', 16384: '獸族', 32768: '獸戰士族', 65536: '恐龍族', 131072: '魚族', 262144: '海龍族', 524288: '爬蟲類族', 1048576: '念動力族', 2097152: '幻龍族', 4194304: '電子界族', 8388608: '幻神獸族', 16777216: '創造神族' },
   jp: { 1: '戦士族', 2: '魔法使い族', 4: '天使族', 8: '悪魔族', 16: 'アンデット族', 32: '機械族', 64: '水族', 128: '炎族', 256: '岩石族', 512: '鳥獣族', 1024: '植物族', 2048: '昆虫族', 4096: '雷族', 8192: 'ドラゴン族', 16384: '獣族', 32768: '獣戦士族', 65536: '恐竜族', 131072: '魚族', 262144: '海竜族', 524288: '爬虫類族', 1048576: 'サイキック族', 2097152: '幻竜族', 4194304: 'サイバース族', 8388608: '幻神獣族', 16777216: '創造神族' },
@@ -14,6 +23,11 @@ export const RACE_MAP = {
 
 // 类型标签多语言映射（怪兽子类型/效果分类）
 export const TYPE_LABELS = {
+  astral: {
+    tuner: 'チューナー', spirit: 'スピリット', union: 'ユニオン', gemini: 'デュアル', toon: 'トゥーン',
+    flip: 'リバース', link: 'リンク', xyz: 'エクシーズ', synchro: 'シンクロ', fusion: 'ユウゴウ',
+    ritual: 'ギシキ', effect: 'コウカ', normal: 'ツウジョウ', pendulum: 'ペンデュラム',
+  },
   sc: { tuner: '协调', spirit: '灵魂', union: '同盟', gemini: '二重', toon: '卡通', flip: '反转', link: '连接', xyz: '超量', synchro: '同调', fusion: '融合', ritual: '仪式', effect: '效果', normal: '通常', pendulum: '灵摆' },
   tc: { tuner: '協調', spirit: '靈魂', union: '同盟', gemini: '二重', toon: '卡通', flip: '反轉', link: '連接', xyz: '超量', synchro: '同步', fusion: '融合', ritual: '儀式', effect: '效果', normal: '通常', pendulum: '靈擺' },
   jp: { tuner: 'チューナー', spirit: 'スピリット', union: 'ユニオン', gemini: 'デュアル', toon: 'トゥーン', flip: 'リバース', link: 'リンク', xyz: 'エクシーズ', synchro: 'シンクロ', fusion: '融合', ritual: '儀式', effect: '効果', normal: '通常', pendulum: 'ペンデュラム' },
@@ -84,3 +98,79 @@ export const parseOcgType = (code, lang = 'sc') => {
 
 // 百鸽卡类 → 灵摆类型：普通灵摆的 subType 为 normal，渲染层素材名是 normal-pendulum。
 export const toPendulumType = subType => `${subType || 'normal'}-pendulum`;
+// 两个数据源都返回完整的可检索字段，切换卡种时同步清掉上一张卡的标记。
+const SPELL_TRAP_ICONS = { 0x80: 'ritual', 0x10000: 'quick-play', 0x20000: 'continuous', 0x40000: 'equip', 0x80000: 'field', 0x100000: 'counter' };
+const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+
+export function getCardName(record, lang, nameSource) {
+  const translations = {
+    cn: record.cn_name || record.cnocg_n || record.nwbbs_n,
+    nwbbs: record.nwbbs_n,
+    cnocg: record.cnocg_n,
+    sc: record.sc_name,
+    md: record.md_name,
+  };
+  let name = translations[nameSource] || record.cn_name || record.sc_name || '';
+  if (lang === 'astral') name = record.jp_ruby?.trim() || record.jp_name || '';
+  if (lang === 'jp') name = record.jp_name || '';
+  if (lang === 'en') name = record.en_name || name;
+  if (lang === 'kr') name = record.en_name || record.cn_name || record.sc_name || '';
+  return name;
+}
+
+export function fromYgocdb(record, lang, nameSource) {
+  const { data, text = {} } = record;
+  const { type, labels, cardType = 'normal' } = parseOcgType(data.type, lang);
+  const race = getRaceName(data.race, lang);
+  const pendulum = type === 'pendulum';
+  const monster = type === 'monster' || pendulum;
+  if (pendulum) labels.splice(-1, 0, getTypeLabels(lang).pendulum);
+
+  // 灵摆刻度与星级/阶级共用一个整数，低字节才是实际的星级或阶级。
+  const level = data.level & 0xff;
+  const iconKey = Object.keys(SPELL_TRAP_ICONS).find(key => data.type & Number(key));
+  return {
+    name: getCardName(record, lang, nameSource), type, cardType,
+    attribute: ATTR_KEY[data.attribute] || '',
+    monsterType: race ? [race, ...labels].join('/') : '',
+    atk: data.atk ?? 0,
+    def: data.def ?? 0,
+    atkBar: monster,
+    level: monster && cardType !== 'xyz' && level <= 13 ? level : 0,
+    rank: cardType === 'xyz' ? level : 0,
+    arrowList: cardType === 'link'
+      ? ARROWS.flatMap((arrow, index) => text.types?.includes(`[${arrow}]`) ? [index + 1] : [])
+      : [],
+    icon: monster ? '' : SPELL_TRAP_ICONS[iconKey] || '',
+    description: (text.desc || '').trim(),
+    pendulumDescription: pendulum ? (text.pdesc || '').trim() : '',
+    pendulumScale: pendulum ? (data.level >> 16) & 0xff : 0,
+    pendulumType: pendulum ? toPendulumType(cardType) : 'normal-pendulum',
+  };
+}
+
+export function fromYgoprodeck(record) {
+  const [type, frame] = YGOPRODECK_FRAME[record.frameType] || ['monster', 'normal'];
+  const cardType = frame.replace('-pendulum', '');
+  const pendulum = type === 'pendulum';
+  const monster = type === 'monster' || pendulum;
+  const labels = (record.type || '').replace(/\b(Monster|Spell|Trap)\b/g, '')
+    .split(/\s+/).filter(Boolean).map(s => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase());
+  return {
+    name: record.name || '',
+    type, cardType,
+    attribute: YGOPRODECK_ATTR[record.attribute] || '',
+    monsterType: [record.race, ...labels].filter(Boolean).join('/'),
+    atk: record.atk ?? 0,
+    def: record.def ?? 0,
+    atkBar: monster,
+    level: cardType === 'link' ? record.linkval ?? 0 : monster && cardType !== 'xyz' ? record.level ?? 0 : 0,
+    rank: cardType === 'xyz' ? record.level ?? 0 : 0,
+    arrowList: cardType === 'link' ? (record.linkmarkers || []).map(m => YGOPRODECK_MARKERS[m]).filter(Boolean) : [],
+    icon: monster ? '' : YGOPRODECK_ICON[record.race] || '',
+    description: pendulum ? (record.monster_desc || record.desc || '').trim() : record.desc || '',
+    pendulumDescription: pendulum ? (record.pend_desc || '').trim() : '',
+    pendulumScale: pendulum ? record.scale ?? 0 : 0,
+    pendulumType: pendulum ? frame : 'normal-pendulum',
+  };
+}
