@@ -18,9 +18,22 @@ import {
   ElSlider,
   ElSwitch,
   ElTooltip,
-  ElUpload,
 } from 'element-plus';
-import 'element-plus/dist/index.css';
+import 'element-plus/es/components/button/style/css';
+import 'element-plus/es/components/button-group/style/css';
+import 'element-plus/es/components/checkbox/style/css';
+import 'element-plus/es/components/color-picker/style/css';
+import 'element-plus/es/components/dropdown/style/css';
+import 'element-plus/es/components/icon/style/css';
+import 'element-plus/es/components/input/style/css';
+import 'element-plus/es/components/input-number/style/css';
+import 'element-plus/es/components/message/style/css';
+import 'element-plus/es/components/radio-group/style/css';
+import 'element-plus/es/components/radio-button/style/css';
+import 'element-plus/es/components/select/style/css';
+import 'element-plus/es/components/slider/style/css';
+import 'element-plus/es/components/switch/style/css';
+import 'element-plus/es/components/tooltip/style/css';
 import App from './App.vue';
 import 'normalize.css';
 import '@/styles/main.scss';
@@ -45,11 +58,11 @@ const components = [
   ElSlider,
   ElSwitch,
   ElTooltip,
-  ElUpload,
 ];
 
 const app = createApp(App);
-components.forEach(component => app.use(component));
+// RadioGroup、RadioButton 等子组件的 install 为空，直接按名称注册。
+components.forEach(component => app.component(component.name, component));
 app.mount('#app');
 
 // 只在生产构建注册 Service Worker：开发环境注册会与热更新抢缓存

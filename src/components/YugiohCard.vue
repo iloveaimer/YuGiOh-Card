@@ -1,38 +1,32 @@
 <template>
-  <div class="yugioh-card-container">
+  <div
+    class="yugioh-card-container"
+    @dragover="onDragOver"
+    @dragleave="onDragLeave"
+    @drop="onDrop"
+  >
+    <div v-if="dragging" class="drop-overlay">
+      <el-icon :size="32"><Upload /></el-icon>
+      {{ t('dropImage') }}
+    </div>
     <div class="main-row">
       <!-- 左侧：卡片预览 -->
       <div class="card-preview">
-        <div class="card-canvas">
-          <div ref="card" class="card-view" />
-        </div>
-        <div class="preview-toolbar">
-          <el-button-group>
-            <el-tooltip :content="t('zoomOut')" placement="bottom">
-              <el-button size="small" :icon="ZoomOut" @click="zoomOut" />
-            </el-tooltip>
-            <el-tooltip :content="t('zoomIn')" placement="bottom">
-              <el-button size="small" :icon="ZoomIn" @click="zoomIn" />
-            </el-tooltip>
-            <el-tooltip :content="t('resetZoom')" placement="bottom">
-              <el-button size="small" :icon="RefreshRight" @click="resetZoom" />
-            </el-tooltip>
-          </el-button-group>
-          <div class="zoom-text">{{ Math.round(formData.scale * 100) }}%</div>
-          <div class="toolbar-spacer" />
-          <el-tooltip :content="t('randomTip')" placement="bottom">
+        <div class="action-toolbar">
+          <el-tooltip v-if="showCardAttr" :content="t('randomTip')" placement="bottom">
             <el-button
               size="small"
               :icon="Coin"
-              :loading="randomLoading"
-              @click="randomGenerate"
+              :loading="searchSource === 'random'"
+              @click="search('random')"
             >
               {{ t('randomOne') }}
             </el-button>
           </el-tooltip>
-          <el-tooltip :content="t('phoneticTip')" placement="bottom">
+          <el-tooltip v-if="showCardAttr" :content="t('phoneticTip')" placement="bottom">
             <el-button size="small" :icon="Reading" @click="autoPhonetic">{{ t('phonetic') }}</el-button>
           </el-tooltip>
+          <div class="toolbar-spacer" />
           <el-tooltip :content="t('importTip')" placement="bottom">
             <el-button size="small" :icon="Upload" @click="importData">{{ t('import') }}</el-button>
           </el-tooltip>
@@ -40,42 +34,106 @@
             <el-button size="small" :icon="Download" @click="exportData">{{ t('export') }}</el-button>
           </el-tooltip>
           <el-tooltip :content="t('batchExportTip')" placement="bottom">
-            <el-button size="small" :icon="Files" :loading="batchLoading" @click="batchExport">{{ t('batchExport') }}</el-button>
+            <el-button
+              size="small"
+              :icon="Files"
+              :loading="batchLoading"
+              :disabled="exporting"
+              @click="batchInput?.click()"
+            >
+              {{ t('batchExport') }}
+            </el-button>
           </el-tooltip>
-          <input ref="batchInput" type="file" accept="application/json" multiple hidden @change="onBatchFiles" />
+          <input
+            ref="batchInput"
+            type="file"
+            accept="application/json"
+            multiple
+            hidden
+            @change="onBatchFiles"
+          >
           <el-tooltip :content="t('resetTip')" placement="bottom">
             <el-button size="small" :icon="RefreshLeft" @click="resetCard">{{ t('reset') }}</el-button>
           </el-tooltip>
-          <el-select
-            v-model="exportScale"
-            size="small"
-            style="width: 58px"
-            :title="t('exportScaleTitle')"
-          >
-            <el-option :value="0.5" label="0.5x" />
-            <el-option :value="1" label="1x" />
-            <el-option :value="2" label="2x" />
-            <el-option :value="3" label="3x" />
-            <el-option :value="4" label="4x" />
-            <el-option :value="5" label="5x" />
-          </el-select>
-          <el-button
-            size="small"
-            type="primary"
-            :icon="PictureFilled"
-            @click="exportImage"
-          >
-            {{ t('exportImage') }}
-          </el-button>
+        </div>
+        <div ref="preview" class="card-canvas">
+          <div ref="card" class="card-view" />
+        </div>
+        <div class="preview-toolbar">
+          <el-button-group>
+            <el-button
+              size="small"
+              :icon="ZoomOut"
+              :aria-label="t('zoomOut')"
+              :title="t('zoomOut')"
+              @click="adjustZoom(-0.1)"
+            />
+            <el-button
+              size="small"
+              class="zoom-text"
+              :aria-label="t('resetZoom')"
+              :title="t('resetZoom')"
+              @click="resetZoom"
+            >
+              {{ Math.round(previewScale * 100) }}%
+              <el-icon><RefreshRight /></el-icon>
+            </el-button>
+            <el-button
+              size="small"
+              :icon="ZoomIn"
+              :aria-label="t('zoomIn')"
+              :title="t('zoomIn')"
+              @click="adjustZoom(0.1)"
+            />
+          </el-button-group>
+          <div class="toolbar-spacer" />
+          <div class="export-controls">
+            <span
+              v-if="pngSize"
+              class="png-size"
+              :class="{ limited: pngSize.downscaled }"
+              :title="pngSize.downscaled ? t('exportLimit') : t('exportScaleTitle')"
+              aria-live="polite"
+            >
+              <el-icon v-if="pngSize.downscaled" :aria-label="t('exportLimit')"><Warning /></el-icon>
+              {{ pngSize.width }} × {{ pngSize.height }} px
+            </span>
+            <el-select
+              v-model="exportScale"
+              size="small"
+              style="width: 70px"
+              :aria-label="t('exportScaleTitle')"
+              :title="t('exportScaleTitle')"
+            >
+              <el-option :value="0.5" label="0.5x" />
+              <el-option :value="1" label="1x" />
+              <el-option :value="2" label="2x" />
+              <el-option :value="3" label="3x" />
+              <el-option :value="4" label="4x" />
+              <el-option :value="5" label="5x" />
+            </el-select>
+            <el-button
+              size="small"
+              type="primary"
+              :icon="PictureFilled"
+              :title="t('exportImage') + ' (Ctrl / ⌘ + S)'"
+              aria-keyshortcuts="Control+S Meta+S"
+              :loading="exporting"
+              :disabled="batchLoading"
+              @click="exportImage"
+            >
+              {{ t('exportImage') }}
+            </el-button>
+          </div>
         </div>
       </div>
 
       <!-- 右侧：参数面板 -->
-      <div class="param-panel">
+      <div class="param-panel" :lang="uiLocale">
         <!-- 顶部：标题 -->
         <div class="param-header">
           <div class="param-header-row">
-            <h2 class="param-title">{{ t('title') }} <span class="version-tag">v{{ version }}</span></h2>
+            <h2 class="param-title"><el-icon><Postcard /></el-icon> {{ t('title') }} <span class="version-tag">v{{ version }}</span></h2>
             <el-dropdown trigger="click" @command="onUiLangChange">
               <el-button size="small" text>
                 <el-icon style="margin-right: 2px;">
@@ -137,7 +195,6 @@
               </template>
             </el-dropdown>
           </div>
-          <p class="param-desc">{{ t('desc') }}</p>
         </div>
 
         <!-- 顶部：卡片类型切换 -->
@@ -158,89 +215,116 @@
           </div>
         </div>
 
-        <!-- 表单主体 -->
-        <div class="form-scroll">
-          <div class="form-inner">
-            <!-- 语言 -->
-            <div class="field">
-              <label class="field-label">{{ t('language') }}</label>
+        <EditorSections :key="form.card" :compact="!showCardAttr">
+          <template #basics>
+            <div v-if="showCardAttr" class="field">
+              <label class="field-label" for="card-password">{{ t('password') }}</label>
+              <div class="password-row">
+                <el-input
+                  id="card-password"
+                  v-model="formData.password"
+                  size="default"
+                  :placeholder="t('passwordPlaceholder')"
+                  clearable
+                  @input="scheduleUpdate()"
+                  @keyup.enter="!$event.isComposing && search('password')"
+                />
+                <el-button
+                  type="primary"
+                  size="default"
+                  :loading="searchSource === 'password'"
+                  @click="search('password')"
+                >
+                  {{ t('search') }}
+                </el-button>
+              </div>
+            </div>
+            <div v-if="showCardAttr" class="field">
+              <label class="field-label" for="card-translatedName">{{ t('translatedName') }}</label>
               <el-select
-                v-model="formData.language"
+                id="card-translatedName"
+                v-model="nameSource"
                 size="default"
                 style="width: 100%"
-                @change="updateCard"
+                @change="cancelSearch"
               >
-                <el-option :label="t('langSC')" value="sc" />
-                <el-option :label="t('langTC')" value="tc" />
-                <el-option :label="t('langJP')" value="jp" />
-                <el-option :label="t('langKR')" value="kr" />
-                <el-option :label="t('langEN')" value="en" />
-                <el-option :label="t('langAstral')" value="astral" />
+                <el-option :label="t('nameSourceCN')" value="cn" />
+                <el-option :label="t('nameSourceSC')" value="sc" />
+                <el-option :label="t('nameSourceMD')" value="md" />
+                <el-option :label="t('nameSourceNWBBS')" value="nwbbs" />
+                <el-option :label="t('nameSourceCNOCG')" value="cnocg" />
               </el-select>
             </div>
 
-            <!-- 字体 -->
-            <div v-if="showFontSelect" class="field">
-              <label class="field-label">{{ t('font') }}</label>
-              <el-select
-                v-model="formData.font"
-                :placeholder="t(fontDefaultLabelKey)"
-                size="default"
-                style="width: 100%"
-                @change="setFont"
-              >
-                <el-option :label="t(fontDefaultLabelKey)" value="" />
-                <template v-if="isSC">
-                  <el-option :label="t('fontCustom1')" value="custom1" />
-                  <el-option :label="t('fontCustom2')" value="custom2" />
-                  <el-option :label="t('fontXlsj')" value="xlsj" />
-                  <el-option :label="t('fontFzlb')" value="fzlb" />
-                  <el-option :label="t('fontHklsw7')" value="hklsw7" />
-                  <el-option :label="t('fontKt')" value="kt" />
-                </template>
-                <template v-if="isTC">
-                  <el-option :label="t('fontCustom2')" value="custom2" />
-                  <el-option :label="t('fontXlsf')" value="xlsf" />
-                  <el-option :label="t('fontHklsw5')" value="hklsw5" />
-                  <el-option :label="t('fontHktfw5')" value="hktfw5" />
-                </template>
-                <template v-if="isJP">
-                  <el-option :label="t('fontDfgls4')" value="dfgls4" />
-                  <el-option :label="t('fontDfgls5')" value="dfgls5" />
-                  <el-option :label="t('fontRodin')" value="rodin" />
-                </template>
-                <el-option v-if="isYugioh" :label="t('customFont')" value="custom" />
-              </el-select>
-            </div>
-
-            <!-- 自定义字体（选中「自定义字体」后展开） -->
-            <div v-if="isYugioh && formData.font === 'custom'" class="field field-block">
-              <div class="custom-font-list">
-                <div v-for="slot in CUSTOM_FONT_SLOTS" :key="slot" class="custom-font-row">
-                  <span class="custom-font-label">{{ t(fontSlotLabelKeys[slot]) }}</span>
-                  <span class="custom-font-name" :class="{ empty: !customFonts[slot] }" :title="customFonts[slot]?.fileName">
-                    {{ customFonts[slot]?.fileName || t('fontSlotEmpty') }}
-                  </span>
-                  <div class="custom-font-btns">
-                    <el-button size="small" @click="importFontSlot(slot)">{{ t('fontImport') }}</el-button>
-                    <el-button
-                      size="small"
-                      text
-                      type="danger"
-                      :icon="Close"
-                      :class="{ 'custom-font-remove': true, 'invisible': !customFonts[slot] }"
-                      @click="removeFontSlot(slot)"
-                    />
-                  </div>
-                </div>
-                <div class="custom-font-hint">{{ t('fontFormatHint') }}</div>
+            <div v-if="showCardAttr" class="field">
+              <label class="field-label" for="card-nameSearch">{{ t('nameSearch') }}</label>
+              <div class="password-row">
+                <el-input
+                  id="card-nameSearch"
+                  v-model="nameSearchKeyword"
+                  size="default"
+                  :placeholder="t('nameSearchPlaceholder')"
+                  clearable
+                  @input="cancelSearch"
+                  @keyup.enter="!$event.isComposing && search('name')"
+                />
+                <el-button
+                  type="primary"
+                  size="default"
+                  :loading="searchSource === 'name'"
+                  @click="search('name')"
+                >
+                  {{ t('search') }}
+                </el-button>
               </div>
             </div>
 
+            <div v-if="matches.length" class="search-matches">
+              <div class="matches-header">
+                <span role="status">{{ t('pickResult') }} ({{ matches.length }})</span>
+                <el-button
+                  text
+                  :icon="Close"
+                  :aria-label="t('dismissResults')"
+                  @click="cancelSearch"
+                />
+              </div>
+              <div class="matches-list">
+                <button
+                  v-for="item in matches"
+                  :key="item.password"
+                  type="button"
+                  @click="search('name', item.password)"
+                >
+                  {{ item.name }} <span>{{ item.password }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 语言 -->
+            <div v-if="showCardAttr" class="field">
+              <label class="field-label" for="card-language">{{ t('language') }}</label>
+              <el-select
+                id="card-language"
+                v-model="formData.language"
+                size="default"
+                style="width: 100%"
+                @change="changeLanguage"
+              >
+                <el-option :label="t('langSC')" value="sc" />
+                <el-option v-if="!isRushDuel" :label="t('langTC')" value="tc" />
+                <el-option :label="t('langJP')" value="jp" />
+                <el-option v-if="!isRushDuel" :label="t('langKR')" value="kr" />
+                <el-option v-if="!isRushDuel" :label="t('langEN')" value="en" />
+                <el-option v-if="!isRushDuel" :label="t('langAstral')" value="astral" />
+              </el-select>
+            </div>
+
             <!-- 卡名 -->
-            <div class="field">
-              <label class="field-label">{{ t('name') }}</label>
+            <div v-if="showCardAttr" class="field">
+              <label class="field-label" for="card-name">{{ t('name') }}</label>
               <el-input
+                id="card-name"
                 v-model="formData.name"
                 size="default"
                 :placeholder="t('namePlaceholder')"
@@ -249,56 +333,10 @@
               />
             </div>
 
-            <!-- 卡名颜色 -->
-            <div class="field">
-              <label class="field-label">{{ t('nameColor') }}</label>
-              <div class="color-row">
-                <el-color-picker v-model="formData.color" size="default" @change="updateCard" />
-                <el-checkbox
-                  v-if="showNameGradient"
-                  v-model="formData.gradient"
-                  style="margin-left: 8px"
-                  @change="updateCard"
-                >
-                  {{ t('gradient') }}
-                </el-checkbox>
-                <span class="color-tip">{{ t('colorTip') }}</span>
-              </div>
-            </div>
-
-            <!-- 渐变色 -->
-            <template v-if="showNameGradient && formData.gradient">
-              <div class="field-row">
-                <div class="field field-half">
-                  <label class="field-label">{{ t('gradientColor1') }}</label>
-                  <el-color-picker v-model="formData.gradientColor1" size="default" @change="updateCard" />
-                </div>
-                <div class="field field-half">
-                  <label class="field-label">{{ t('gradientColor2') }}</label>
-                  <el-color-picker v-model="formData.gradientColor2" size="default" @change="updateCard" />
-                </div>
-              </div>
-            </template>
-
-            <!-- 对齐：el-radio-group 与参考站一致 -->
-            <div v-if="showNameAlign" class="field">
-              <label class="field-label">{{ t('nameAlign') }}</label>
-              <el-radio-group v-model="formData.align" @change="updateCard">
-                <el-radio-button
-                  v-for="opt in alignOptions"
-                  :key="opt.value"
-                  :value="opt.value"
-                >
-                  <span class="align-icon" :class="'align-' + opt.value" />
-                  {{ opt.label }}
-                </el-radio-button>
-              </el-radio-group>
-            </div>
-
-            <!-- 类型：el-radio-group 与参考站一致 -->
+            <!-- 类型 -->
             <div v-if="showCardAttr" class="field">
               <label class="field-label">{{ t('type') }}</label>
-              <el-radio-group v-model="formData.type" @change="setCardType">
+              <el-radio-group v-model="formData.type" :aria-label="t('type')" @change="setCardType">
                 <el-radio-button
                   v-for="opt in cardTypeChoices"
                   :key="opt.value"
@@ -309,66 +347,11 @@
               </el-radio-group>
             </div>
 
-            <!-- 属性：下拉选择（8项太多，radio-group放不下） -->
-            <div v-if="showAttribute" class="field">
-              <label class="field-label">{{ t('attribute') }}</label>
-              <el-select
-                v-model="formData.attribute"
-                size="default"
-                style="width: 100%"
-                @change="updateCard"
-              >
-                <el-option
-                  v-for="opt in attributeOptions"
-                  :key="opt.value || 'none'"
-                  :label="opt.label"
-                  :value="opt.value"
-                />
-              </el-select>
-            </div>
-
-            <!-- 卡图（图片上传/URL输入） -->
-            <div v-if="showImage" class="field field-block">
-              <label class="field-label">{{ t('image') }}</label>
-              <div class="image-upload">
-                <div v-if="formData.image" class="image-preview">
-                  <img :src="formData.image" class="preview-img" @error="onImageError">
-                  <el-button
-                    size="small"
-                    type="danger"
-                    circle
-                    :icon="Close"
-                    class="remove-btn"
-                    @click="clearImage"
-                  />
-                </div>
-                <div class="image-actions">
-                  <el-upload
-                    :auto-upload="false"
-                    :show-file-list="false"
-                    accept="image/*"
-                    class="upload-trigger"
-                    @change="onFileUpload"
-                  >
-                    <el-button size="small">{{ t('chooseImage') }}</el-button>
-                  </el-upload>
-                  <el-input
-                    v-model="imageUrl"
-                    size="small"
-                    :placeholder="t('imageUrlPlaceholder')"
-                    clearable
-                    style="flex: 1; min-width: 0"
-                    @keyup.enter="setImageUrl"
-                  />
-                  <el-button size="small" :icon="Link" @click="setImageUrl">{{ t('confirm') }}</el-button>
-                </div>
-              </div>
-            </div>
-
             <!-- 怪兽类型 -->
             <div v-if="showMonsterType" class="field">
-              <label class="field-label">{{ t('cardType') }}</label>
+              <label class="field-label" for="card-cardType">{{ t('cardType') }}</label>
               <el-select
+                id="card-cardType"
                 v-model="formData.cardType"
                 size="default"
                 style="width: 100%"
@@ -378,16 +361,25 @@
                 <el-option :label="t('effect')" value="effect" />
                 <el-option :label="t('ritual')" value="ritual" />
                 <el-option :label="t('fusion')" value="fusion" />
-                <el-option :label="t('synchro')" value="synchro" />
-                <el-option :label="t('xyz')" value="xyz" />
-                <el-option :label="t('link')" value="link" />
+                <template v-if="isYugiohSeries2">
+                  <el-option :label="t('skyDragon')" value="sky-dragon" />
+                  <el-option :label="t('tormentor')" value="tormentor" />
+                  <el-option :label="t('wingedDragon')" value="winged-dragon" />
+                </template>
+                <template v-else-if="isYugioh">
+                  <el-option :label="t('synchro')" value="synchro" />
+                  <el-option :label="t('xyz')" value="xyz" />
+                  <el-option :label="t('link')" value="link" />
+                  <el-option :label="t('token')" value="token" />
+                </template>
               </el-select>
             </div>
 
             <!-- 灵摆类型 -->
             <div v-if="showPendulumType" class="field">
-              <label class="field-label">{{ t('pendulumType') }}</label>
+              <label class="field-label" for="card-pendulumType">{{ t('pendulumType') }}</label>
               <el-select
+                id="card-pendulumType"
                 v-model="formData.pendulumType"
                 size="default"
                 style="width: 100%"
@@ -399,14 +391,14 @@
                 <el-option :label="t('fusionPendulum')" value="fusion-pendulum" />
                 <el-option :label="t('synchroPendulum')" value="synchro-pendulum" />
                 <el-option :label="t('xyzPendulum')" value="xyz-pendulum" />
-                <el-option :label="t('linkPendulum')" value="link-pendulum" />
               </el-select>
             </div>
 
             <!-- 怪兽图标 -->
             <div v-if="showMonsterIcon" class="field">
-              <label class="field-label">{{ t('icon') }}</label>
+              <label class="field-label" for="card-icon">{{ t('icon') }}</label>
               <el-select
+                id="card-icon"
                 v-model="formData.icon"
                 size="default"
                 clearable
@@ -425,9 +417,10 @@
 
             <!-- 星级 / 阶级 -->
             <div v-if="showLevel || showRank" class="field">
-              <label class="field-label">{{ showRank ? t('rank') : t('level') }}</label>
+              <label class="field-label" for="card-level">{{ showRank ? t('rank') : t('level') }}</label>
               <el-input-number
-                v-model="formData.level"
+                id="card-level"
+                v-model="formData[showRank ? 'rank' : 'level']"
                 :min="0"
                 :max="13"
                 size="default"
@@ -435,55 +428,118 @@
               />
             </div>
 
-            <!-- 灵摆刻度 -->
-            <div v-if="showPendulumScale" class="field">
-              <label class="field-label">{{ t('pendulumScale') }}</label>
-              <el-input-number
-                v-model="formData.pendulumScale"
-                :min="0"
-                :max="13"
-                size="default"
-                @change="updateCard"
-              />
+            <div v-if="showAttribute" class="field">
+              <span class="field-label">{{ t('attribute') }}</span>
+              <div class="attribute-options" role="radiogroup" :aria-label="t('attribute')">
+                <label
+                  v-for="opt in attributeOptions"
+                  :key="opt.value"
+                  :title="opt.label"
+                  :class="{ selected: formData.attribute === opt.value }"
+                >
+                  <input
+                    v-model="formData.attribute"
+                    type="radio"
+                    name="attribute"
+                    :aria-label="opt.label"
+                    :value="opt.value"
+                    @change="updateCard"
+                  >
+                  <img v-if="opt.value" :src="attributeImage(opt.value)" alt="">
+                  <el-icon v-else><Close /></el-icon>
+                </label>
+              </div>
+            </div>
+
+            <div v-if="showPendulumType" class="field">
+              <label class="field-label" for="card-pendulumScale">{{ t('pendulumScale') }}</label>
+              <div class="scale-row">
+                <el-input-number
+                  id="card-pendulumScale"
+                  v-model="formData.pendulumScale"
+                  :min="0"
+                  :max="13"
+                  :step-strictly="true"
+                  :value-on-clear="0"
+                  :aria-label="t('scaleLeft')"
+                  controls-position="right"
+                  @change="updateCard"
+                />
+                <el-button
+                  :icon="Link"
+                  :aria-label="t('linkScales')"
+                  :title="t('linkScales')"
+                  :aria-pressed="formData.pendulumScaleRight == null"
+                  :type="formData.pendulumScaleRight == null ? 'primary' : 'default'"
+                  plain
+                  @click="toggleScaleLink"
+                />
+                <el-input-number
+                  id="card-pendulumScaleRight"
+                  :key="formData.pendulumScaleRight == null"
+                  :model-value="formData.pendulumScaleRight ?? formData.pendulumScale"
+                  :disabled="formData.pendulumScaleRight == null"
+                  :min="0"
+                  :max="13"
+                  :step-strictly="true"
+                  :value-on-clear="0"
+                  :aria-label="t('scaleRight')"
+                  controls-position="right"
+                  @change="setStat('pendulumScaleRight', $event)"
+                />
+              </div>
             </div>
 
             <!-- 种族 / 类型 -->
-            <div v-if="showMonsterTypeText" class="field">
-              <label class="field-label">{{ t('race') }}</label>
+            <div v-if="showAttribute" class="field">
+              <label class="field-label" for="card-monsterType">{{ t('race') }}</label>
               <el-input
+                id="card-monsterType"
                 v-model="formData.monsterType"
                 size="default"
                 :placeholder="t('racePlaceholder')"
                 clearable
                 @input="scheduleUpdate()"
-              />
+              >
+                <template #append>
+                  <el-dropdown trigger="click" :max-height="260" @command="setRace">
+                    <el-button :aria-label="t('pickRace')" :title="t('pickRace')" :icon="ArrowDown" />
+                    <template #dropdown>
+                      <el-dropdown-menu>
+                        <el-dropdown-item v-for="race in raceOptions" :key="race" :command="race">
+                          {{ race }}
+                        </el-dropdown-item>
+                      </el-dropdown-menu>
+                    </template>
+                  </el-dropdown>
+                </template>
+              </el-input>
             </div>
 
             <!-- ATK / DEF -->
-            <div v-if="showAtk" class="field">
-              <label class="field-label">ATK</label>
-              <div class="input-with-hint">
+            <div v-for="key in statFields" :key="key" class="field">
+              <label class="field-label" :for="'card-' + key">{{ key.toUpperCase() }}</label>
+              <div class="stat-controls">
                 <el-input-number
-                  v-model="formData.atk"
-                  :min="-2"
+                  :id="'card-' + key"
+                  :model-value="formData[key] < 0 ? null : formData[key]"
+                  :placeholder="statSymbols[-formData[key] - 1]"
+                  :min="isRushDuel ? -1 : -2"
+                  :value-on-clear="0"
                   size="default"
-                  style="width: 100%"
-                  @change="updateCard"
+                  @change="setStat(key, $event)"
                 />
-                <span class="hint">?:-1, ∞:-2</span>
-              </div>
-            </div>
-            <div v-if="showDef" class="field">
-              <label class="field-label">DEF</label>
-              <div class="input-with-hint">
-                <el-input-number
-                  v-model="formData.def"
-                  :min="-2"
-                  size="default"
-                  style="width: 100%"
-                  @change="updateCard"
-                />
-                <span class="hint">?:-1, ∞:-2</span>
+                <el-button
+                  v-for="(label, index) in statSymbols"
+                  :key="label"
+                  size="small"
+                  :type="formData[key] === -(index + 1) ? 'primary' : 'default'"
+                  :aria-label="key.toUpperCase() + ' ' + label"
+                  :aria-pressed="formData[key] === -(index + 1)"
+                  @click="setStat(key, -(index + 1))"
+                >
+                  {{ label }}
+                </el-button>
               </div>
             </div>
 
@@ -539,246 +595,27 @@
               </div>
             </div>
 
-            <!-- 灵摆描述 -->
-            <div v-if="showPendulumDesc" class="field">
-              <label class="field-label">{{ t('pendulumDesc') }}</label>
-              <el-input
-                v-model="formData.pendulumDescription"
-                type="textarea"
-                :rows="2"
-                size="default"
-                :placeholder="t('pendulumDescPlaceholder')"
-                clearable
-                @input="scheduleUpdate()"
-              />
-            </div>
-
-            <!-- 效果描述 (含 inline 开关) -->
-            <div v-if="showDesc" class="field field-effect">
-              <div class="effect-header">
-                <label class="field-label">{{ t('effect') }}</label>
-                <div class="switch-group">
-                  <div class="switch-item">
-                    <el-switch v-model="formData.firstLineCompress" size="small" @change="updateCard" />
-                    <span>{{ t('firstLineCompress') }}</span>
-                    <el-switch v-model="formData.descriptionAlign" size="small" @change="updateCard" />
-                    <span>{{ t('textCenter') }}</span>
-                  </div>
-                </div>
-              </div>
-              <el-input
-                v-model="formData.description"
-                type="textarea"
-                :rows="3"
-                size="default"
-                :placeholder="t('effectPlaceholder')"
-                clearable
-                @input="scheduleUpdate()"
-              />
-            </div>
-
-            <!-- 字号 / 字重 -->
-            <div v-if="showDesc" class="field field-slider">
-              <label class="field-label">{{ t('fontSize') }}</label>
-              <div class="slider-wrap">
-                <el-slider
-                  v-model="formData.descriptionZoom"
-                  :min="0.5"
-                  :max="1.5"
-                  :step="0.02"
-                  @input="onSliderInput"
-                  @change="updateCard"
-                />
-                <span class="slider-val">{{ formData.descriptionZoom.toFixed(2) }}</span>
-              </div>
-            </div>
-            <div v-if="showDesc" class="field field-slider">
-              <label class="field-label">{{ t('fontWeight') }}</label>
-              <div class="slider-wrap">
-                <el-slider
-                  v-model="formData.descriptionWeight"
-                  :min="0"
-                  :max="1"
-                  :step="0.1"
-                  @input="onSliderInput"
-                  @change="updateCard"
-                />
-                <span class="slider-val">{{ formData.descriptionWeight }}</span>
-              </div>
-            </div>
-
-            <!-- 描述格式 (已合并到效果描述里) -->
-
-            <!-- 高级：卡包 / 密码 -->
-            <!-- 卡包 / 密码：参考参考站，卡包独占一行，密码独占一行且带搜索按钮 -->
-            <div v-if="showPackage" class="field">
-              <label class="field-label">{{ t('package') }}</label>
-              <el-input
-                v-model="formData.package"
-                size="default"
-                :placeholder="t('packagePlaceholder')"
-                clearable
-                @input="scheduleUpdate()"
-              />
-            </div>
-            <div v-if="showPassword" class="field">
-              <label class="field-label">{{ t('password') }}</label>
-              <div class="password-row">
-                <el-input
-                  v-model="formData.password"
-                  size="default"
-                  :placeholder="t('passwordPlaceholder')"
-                  clearable
-                  @input="scheduleUpdate()"
-                  @keyup.enter="searchPassword"
-                />
-                <el-button
-                  type="primary"
-                  size="default"
-                  :loading="searchLoading"
-                  @click="searchPassword"
-                >
-                  {{ t('search') }}
-                </el-button>
-              </div>
-            </div>
-            <div v-if="showPassword" class="field">
-              <label class="field-label">{{ t('translatedName') }}</label>
-              <el-select
-                v-model="nameSource"
-                size="small"
-                style="width: 100%"
-              >
-                <el-option :label="t('nameSourceCN')" value="cn" />
-                <el-option :label="t('nameSourceSC')" value="sc" />
-                <el-option :label="t('nameSourceMD')" value="md" />
-                <el-option :label="t('nameSourceNWBBS')" value="nwbbs" />
-                <el-option :label="t('nameSourceCNOCG')" value="cnocg" />
-              </el-select>
-            </div>
-            <div v-if="showPassword" class="field">
-              <label class="field-label">{{ t('nameSearch') }}</label>
-              <div class="password-row">
-                <el-input
-                  v-model="nameSearchKeyword"
-                  size="default"
-                  :placeholder="t('nameSearchPlaceholder')"
-                  clearable
-                  @keyup.enter="searchByName"
-                />
-                <el-button
-                  type="primary"
-                  size="default"
-                  :loading="nameSearchLoading"
-                  @click="searchByName"
-                >
-                  {{ t('search') }}
-                </el-button>
-              </div>
-            </div>
-
-            <!-- 版权 / 罕贵 -->
-            <div v-if="showCopyright" class="field">
-              <label class="field-label">{{ t('copyright') }}</label>
-              <el-select
-                v-model="formData.copyright"
-                size="default"
-                clearable
-                :placeholder="t('none')"
-                style="width: 100%"
-                @change="updateCard"
-              >
-                <el-option :label="t('copyrightEN')" value="en" />
-                <el-option :label="t('copyrightJP')" value="jp" />
-                <el-option :label="t('copyrightSC')" value="sc" />
-              </el-select>
-            </div>
-            <div v-if="showRare" class="field">
-              <label class="field-label">{{ t('rare') }}</label>
-              <el-select
-                v-model="formData.rare"
-                size="default"
-                clearable
-                :placeholder="t('none')"
-                style="width: 100%"
-                @change="updateCard"
-              >
-                <el-option label="DT" value="dt" />
-                <el-option label="UR" value="ur" />
-                <el-option label="GR" value="gr" />
-                <el-option label="HR" value="hr" />
-                <el-option label="MR" value="mr" />
-                <el-option label="KC" value="kc" />
-                <el-option label="CR" value="cr" />
-                <el-option label="ESR" value="esr" />
-                <el-option label="SER" value="ser" />
-                <el-option label="GSER" value="gser" />
-                <el-option label="PSER" value="pser" />
-              </el-select>
-            </div>
-
-            <!-- 防伪标 -->
-            <div v-if="showLaser" class="field">
-              <label class="field-label">{{ t('laser') }}</label>
-              <el-select
-                v-model="formData.laser"
-                size="default"
-                clearable
-                :placeholder="t('none')"
-                style="width: 100%"
-                @change="updateCard"
-              >
-                <el-option :label="t('laser1')" value="laser1" />
-                <el-option :label="t('laser2')" value="laser2" />
-                <el-option :label="t('laser3')" value="laser3" />
-                <el-option :label="t('laser4')" value="laser4" />
-              </el-select>
-            </div>
-
-
-
-            <!-- 周年 -->
-            <div v-if="showTwentieth" class="field">
-              <label class="field-label">{{ t('twentieth') }}</label>
-              <el-select
-                v-model="formData.twentieth"
-                size="default"
-                clearable
-                :placeholder="t('none')"
-                style="width: 100%"
-                @change="updateCard"
-              >
-                <!-- 25周年需先放入 twentyfive.png，缺素材时选中不显示任何图案 -->
-                <el-option :label="t('twentieth20')" value="twentieth" />
-              </el-select>
-            </div>
-
-            <!-- 圆角 / 出框：参考参考站布局，单独两项 -->
-            <div v-if="showRadius" class="field">
-              <label class="field-label">{{ t('radius') }}</label>
-              <el-switch v-model="formData.radius" @change="updateCard" />
-            </div>
-            <div v-if="showLegend" class="field">
-              <label class="field-label">{{ t('legend') }}</label>
-              <el-switch v-model="formData.legend" @change="updateCard" />
-            </div>
-
             <!-- 卡背特殊参数 -->
             <template v-if="isYugiohBack">
               <div class="field">
-                <label class="field-label">{{ t('backType') }}</label>
+                <label class="field-label" for="card-type">{{ t('backType') }}</label>
                 <el-select
+                  id="card-type"
                   v-model="formData.type"
                   size="default"
                   style="width: 100%"
                   @change="updateCard"
                 >
                   <el-option :label="t('normal')" value="normal" />
+                  <el-option :label="t('skyDragon')" value="sky-dragon" />
+                  <el-option :label="t('tormentor')" value="tormentor" />
+                  <el-option :label="t('wingedDragon')" value="winged-dragon" />
                 </el-select>
               </div>
               <div class="field">
-                <label class="field-label">{{ t('logo') }}</label>
+                <label class="field-label" for="card-logo">{{ t('logo') }}</label>
                 <el-select
+                  id="card-logo"
                   v-model="formData.logo"
                   size="default"
                   clearable
@@ -811,14 +648,342 @@
               <label class="field-label">{{ t('fieldOptions') }}</label>
               <div class="switch-group">
                 <div class="switch-item">
-                  <el-switch v-model="formData.cardBack" @change="updateCard" />
+                  <el-switch v-model="formData.cardBack" :aria-label="t('backMode')" @change="updateCard" />
                   <span>{{ t('backMode') }}</span>
                 </div>
               </div>
             </div>
+          </template>
 
+          <template v-if="showImage" #artwork>
+            <ArtworkInput
+              :key="artworkRevision"
+              ref="artworkInput"
+              v-model:image="formData.image"
+              v-model:original="originalArt"
+              :aspect="artworkAspect"
+              @pending="cancelSearch"
+              @change="updateCard"
+            />
+          </template>
+
+          <template v-if="showCardAttr" #textStyle>
+            <!-- 字体 -->
+            <div v-if="showFontSelect" class="field">
+              <label class="field-label" for="card-font">{{ t('font') }}</label>
+              <el-select
+                id="card-font"
+                v-model="formData.font"
+                :placeholder="t(fontDefaultLabelKey)"
+                size="default"
+                style="width: 100%"
+                @change="updateCard"
+              >
+                <el-option :label="t(fontDefaultLabelKey)" value="" />
+                <el-option
+                  v-for="(labelKey, value) in fontOptions"
+                  :key="value"
+                  :label="t(labelKey)"
+                  :value="value"
+                />
+                <el-option v-if="isYugioh" :label="t('customFont')" value="custom" />
+              </el-select>
+            </div>
+
+            <!-- 自定义字体（选中「自定义字体」后展开） -->
+            <div v-if="isYugioh && formData.font === 'custom'" class="field field-block">
+              <div class="custom-font-list">
+                <div v-for="slot in CUSTOM_FONT_SLOTS" :key="slot" class="custom-font-row">
+                  <span class="custom-font-label">{{ t(fontSlotLabelKeys[slot]) }}</span>
+                  <span class="custom-font-name" :class="{ empty: !customFonts[slot] }" :title="customFonts[slot]?.fileName">
+                    {{ customFonts[slot]?.fileName || t('fontSlotEmpty') }}
+                  </span>
+                  <div class="custom-font-btns">
+                    <el-button size="small" @click="importFontSlot(slot)">{{ t('fontImport') }}</el-button>
+                    <el-button
+                      size="small"
+                      text
+                      type="danger"
+                      :icon="Close"
+                      :class="{ 'custom-font-remove': true, 'invisible': !customFonts[slot] }"
+                      :aria-label="t('fontRemove') + ' ' + t(fontSlotLabelKeys[slot])"
+                      @click="removeFontSlot(slot)"
+                    />
+                  </div>
+                </div>
+                <div class="custom-font-hint">{{ t('fontFormatHint') }}</div>
+              </div>
+            </div>
+
+            <template v-if="isYugioh && formData.language === 'en'">
+              <div v-for="key in ['nameZoom', 'typeZoom']" :key="key" class="field zoom-field">
+                <span class="field-label">{{ t(key) }}</span>
+                <el-slider
+                  v-model="formData[key]"
+                  :aria-label="t(key)"
+                  :min="0.75"
+                  :max="1.25"
+                  :step="0.05"
+                  :format-tooltip="zoomPercent"
+                  @input="onSliderInput"
+                  @change="updateCard"
+                />
+                <output>{{ zoomPercent(formData[key]) }}</output>
+              </div>
+            </template>
+            <p v-if="isYugioh && formData.language === 'astral'" class="astral-hint">
+              {{ t('astralHint') }}
+            </p>
+
+            <!-- 卡名颜色 -->
+            <div class="field">
+              <label class="field-label">{{ t('nameColor') }}</label>
+              <div class="color-row">
+                <el-color-picker v-model="formData.color" size="default" @change="updateCard" />
+                <el-checkbox
+                  v-if="showNameGradient"
+                  v-model="formData.gradient"
+                  style="margin-left: 8px"
+                  @change="updateCard"
+                >
+                  {{ t('gradient') }}
+                </el-checkbox>
+                <span class="color-tip">{{ t('colorTip') }}</span>
+              </div>
+            </div>
+
+            <!-- 渐变色 -->
+            <template v-if="showNameGradient && formData.gradient">
+              <div class="field-row">
+                <div class="field field-half">
+                  <label class="field-label">{{ t('gradientColor1') }}</label>
+                  <el-color-picker v-model="formData.gradientColor1" size="default" @change="updateCard" />
+                </div>
+                <div class="field field-half">
+                  <label class="field-label">{{ t('gradientColor2') }}</label>
+                  <el-color-picker v-model="formData.gradientColor2" size="default" @change="updateCard" />
+                </div>
+              </div>
+            </template>
+
+            <!-- 对齐 -->
+            <div v-if="showNameAlign" class="field">
+              <label class="field-label">{{ t('nameAlign') }}</label>
+              <el-radio-group v-model="formData.align" :aria-label="t('nameAlign')" @change="updateCard">
+                <el-radio-button
+                  v-for="opt in alignOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  <span class="align-icon" :class="'align-' + opt.value" />
+                  {{ opt.label }}
+                </el-radio-button>
+              </el-radio-group>
+            </div>
+
+            <!-- 灵摆描述 -->
+            <div v-if="showPendulumType" class="field field-effect">
+              <label class="field-label" for="card-pendulumDescription">{{ t('pendulumDesc') }}</label>
+              <EffectInput
+                id="card-pendulumDescription"
+                v-model="formData.pendulumDescription"
+                :rows="2"
+                :placeholder="t('pendulumDescPlaceholder')"
+                @input="scheduleUpdate()"
+              />
+            </div>
+
+            <div v-if="showPendulumType" class="field zoom-field pendulum-zoom">
+              <span class="field-label">{{ t('pendulumSize') }}</span>
+              <el-slider
+                :model-value="formData.pendulumDescriptionZoom ?? formData.descriptionZoom"
+                :aria-label="t('pendulumSize')"
+                :min="0.5"
+                :max="1.5"
+                :step="0.02"
+                :format-tooltip="zoomPercent"
+                @input="setPendulumZoom"
+                @change="updateCard"
+              />
+              <output>{{ zoomPercent(formData.pendulumDescriptionZoom ?? formData.descriptionZoom) }}</output>
+              <el-button
+                size="small"
+                :disabled="formData.pendulumDescriptionZoom == null"
+                :title="t('syncFontSize')"
+                :aria-label="t('syncFontSize')"
+                :icon="Link"
+                @click="setStat('pendulumDescriptionZoom', null)"
+              />
+            </div>
+
+            <!-- 效果描述 (含 inline 开关) -->
+            <div class="field field-effect">
+              <div class="effect-header">
+                <label class="field-label" for="card-effect">{{ t('effect') }}</label>
+                <div class="switch-group">
+                  <div class="switch-item">
+                    <el-switch
+                      v-model="formData.firstLineCompress"
+                      size="small"
+                      :aria-label="t('firstLineCompress')"
+                      @change="updateCard"
+                    />
+                    <span>{{ t('firstLineCompress') }}</span>
+                  </div>
+                  <div class="switch-item">
+                    <el-switch
+                      v-model="formData.descriptionAlign"
+                      size="small"
+                      :aria-label="t('textCenter')"
+                      @change="updateCard"
+                    />
+                    <span>{{ t('textCenter') }}</span>
+                  </div>
+                </div>
+              </div>
+              <EffectInput
+                id="card-effect"
+                v-model="formData.description"
+                :rows="3"
+                :placeholder="t('effectPlaceholder')"
+                @input="scheduleUpdate()"
+              />
+            </div>
+
+            <!-- 字号 / 字重 -->
+            <div class="field field-slider">
+              <label class="field-label">{{ t('fontSize') }}</label>
+              <div class="slider-wrap">
+                <el-slider
+                  v-model="formData.descriptionZoom"
+                  :aria-label="t('fontSize')"
+                  :min="0.5"
+                  :max="1.5"
+                  :step="0.02"
+                  @input="onSliderInput"
+                  @change="updateCard"
+                />
+                <span class="slider-val">{{ formData.descriptionZoom.toFixed(2) }}</span>
+              </div>
+            </div>
+            <div class="field field-slider">
+              <label class="field-label">{{ t('fontWeight') }}</label>
+              <div class="slider-wrap">
+                <el-slider
+                  v-model="formData.descriptionWeight"
+                  :aria-label="t('fontWeight')"
+                  :min="0"
+                  :max="1"
+                  :step="0.1"
+                  @input="onSliderInput"
+                  @change="updateCard"
+                />
+                <span class="slider-val">{{ formData.descriptionWeight }}</span>
+              </div>
+            </div>
+          </template>
+
+          <template #decoration>
+            <div v-if="showCardAttr" class="field">
+              <label class="field-label" for="card-package">{{ t('package') }}</label>
+              <el-input
+                id="card-package"
+                v-model="formData.package"
+                size="default"
+                :placeholder="t('packagePlaceholder')"
+                clearable
+                @input="scheduleUpdate()"
+              />
+            </div>
+
+            <!-- 版权 / 罕贵 -->
+            <div v-if="showCopyright" class="field">
+              <label class="field-label" for="card-copyright">{{ t('copyright') }}</label>
+              <el-select
+                id="card-copyright"
+                v-model="formData.copyright"
+                size="default"
+                clearable
+                :placeholder="t('none')"
+                style="width: 100%"
+                @change="updateCard"
+              >
+                <el-option :label="t('copyrightEN')" value="en" />
+                <el-option :label="t('copyrightJP')" value="jp" />
+                <el-option :label="t('copyrightSC')" value="sc" />
+              </el-select>
+            </div>
+            <div v-if="rarityOptions.length" class="field">
+              <label class="field-label" for="card-rare">{{ t('rare') }}</label>
+              <el-select
+                id="card-rare"
+                v-model="formData.rare"
+                size="default"
+                clearable
+                :placeholder="t('none')"
+                style="width: 100%"
+                @change="updateCard"
+              >
+                <el-option
+                  v-for="rarity in rarityOptions"
+                  :key="rarity"
+                  :label="rarity.toUpperCase()"
+                  :value="rarity"
+                />
+              </el-select>
+            </div>
+
+            <!-- 防伪标 -->
+            <div v-if="showLaser" class="field">
+              <label class="field-label" for="card-laser">{{ t('laser') }}</label>
+              <el-select
+                id="card-laser"
+                v-model="formData.laser"
+                size="default"
+                clearable
+                :placeholder="t('none')"
+                style="width: 100%"
+                @change="updateCard"
+              >
+                <el-option :label="t('laser1')" value="laser1" />
+                <el-option :label="t('laser2')" value="laser2" />
+                <el-option :label="t('laser3')" value="laser3" />
+                <el-option :label="t('laser4')" value="laser4" />
+              </el-select>
+            </div>
+
+            <!-- 周年 -->
+            <div v-if="showTwentieth" class="field">
+              <label class="field-label" for="card-twentieth">{{ t('twentieth') }}</label>
+              <el-select
+                id="card-twentieth"
+                v-model="formData.twentieth"
+                size="default"
+                clearable
+                :placeholder="t('none')"
+                style="width: 100%"
+                @change="updateCard"
+              >
+                <!-- 25周年需先放入 twentyfive.png，缺素材时选中不显示任何图案 -->
+                <el-option :label="t('twentieth20')" value="twentieth" />
+              </el-select>
+            </div>
+
+            <div v-if="showLegend" class="field">
+              <label class="field-label">{{ t('legend') }}</label>
+              <el-switch v-model="formData.legend" @change="updateCard" />
+            </div>
+
+            <!-- 圆角 -->
+            <div class="field">
+              <label class="field-label">{{ t('radius') }}</label>
+              <el-switch v-model="formData.radius" :aria-label="t('radius')" @change="updateCard" />
+            </div>
+          </template>
+
+          <template #default>
             <!-- JSON 编辑器 -->
-            <details class="json-section" @toggle="jsonEditorOpen = $event.target.open">
+            <details class="json-section" @toggle="toggleJsonEditor">
               <summary>{{ t('advanced') }}</summary>
               <json-editor-vue
                 v-if="jsonEditorOpen"
@@ -828,8 +993,8 @@
                 v-bind="jsonOption"
               />
             </details>
-          </div>
-        </div>
+          </template>
+        </EditorSections>
       </div>
     </div>
     <footer class="site-footer">
@@ -847,18 +1012,23 @@ import {
   Files,
   Link,
   PictureFilled,
+  Postcard,
   Reading,
   RefreshLeft,
   RefreshRight,
   Upload,
+  Warning,
   ZoomIn,
   ZoomOut,
 } from '@element-plus/icons-vue';
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, shallowRef, toRaw, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import { FieldCenterCard, RushDuelCard, YugiohBackCard, YugiohCard, YugiohSeries2Card } from 'yugioh-card';
-import { t, setLocale, useUiLocale } from '@/i18n';
 import { version } from '../../package.json';
+import ArtworkInput from './ArtworkInput.vue';
+import EditorSections from './EditorSections.vue';
+import EffectInput from './EffectInput.vue';
+import { t, setLocale, useUiLocale } from '@/i18n';
 import fieldCenterDemo from '@/assets/demo/field-center-demo';
 import rushDuelDemo from '@/assets/demo/rush-duel-demo';
 import yugiohBackDemo from '@/assets/demo/yugioh-back-demo';
@@ -871,21 +1041,11 @@ import {
   restoreCustomFont,
   removeCustomFont,
 } from '@/utils/customFont';
-import { isForeignCard, normalizeForeignCard } from '@/utils/card-format';
+import { readCardData } from '@/utils/card-format';
+import { createCardSearch } from '@/utils/card-search';
+import { cardFileName, exportCardPng } from '@/utils/export-card';
 import { clampExportRatio } from '@/utils/export-size';
-import { fetchJsonWithTimeout } from '@/utils/fetch-json';
-import { hasRuby, toRubyText } from '@/utils/ruby';
-import {
-  ATTR_KEY,
-  YGOPRODECK_ATTR,
-  YGOPRODECK_FRAME,
-  YGOPRODECK_ICON,
-  YGOPRODECK_MARKERS,
-  getRaceName,
-  getTypeLabels,
-  parseOcgType,
-  toPendulumType,
-} from '@/utils/ocgData';
+import { RACE_MAP } from '@/utils/ocgData';
 
 const JsonEditorVue = defineAsyncComponent(() => import('json-editor-vue'));
 const jsonEditorOpen = ref(false);
@@ -893,6 +1053,13 @@ const jsonEditorOpen = ref(false);
 const card = ref(null);
 const cardLeaf = shallowRef(null);
 const exportScale = ref(3);
+const pngSize = computed(() => {
+  if (!cardLeaf.value) return null;
+  const { cardWidth, cardHeight } = cardLeaf.value;
+  const { ratio, downscaled } = clampExportRatio(cardWidth, cardHeight, exportScale.value, 1);
+  // 浏览器写入 canvas.width / height 时会截去小数部分，例如半幅高度为 1015。
+  return { width: Math.floor(cardWidth * ratio), height: Math.floor(cardHeight * ratio), downscaled };
+});
 const uiLocale = useUiLocale();
 
 const form = reactive({
@@ -928,7 +1095,7 @@ const attributeOptions = computed(() => [
   { label: t('attrDivine'), value: 'divine' },
 ]);
 
-const formData = reactive({ ...yugiohDemo, scale: 0.5, twentieth: yugiohDemo.twentieth || '' });
+const formData = reactive({ ...yugiohDemo });
 const jsonData = ref('');
 const jsonOption = reactive({
   mainMenuBar: false,
@@ -937,21 +1104,25 @@ const jsonOption = reactive({
 
 // 用户自定义字体（三槽位：卡名/正文/数值），独立于 formData（不进 JSON 编辑器/导出）
 const customFonts = reactive({
-  name: null,   // { family, fileName } | null
+  name: null, // { family, fileName } | null
   body: null,
   number: null,
 });
 
 // 组装传给渲染层的数据：formData + 当前自定义字体槽位映射
-const buildCardData = () => {
+const getCustomFonts = () => {
   const cf = {};
   CUSTOM_FONT_SLOTS.forEach(slot => {
     if (customFonts[slot]) {
       cf[slot] = customFonts[slot].family;
     }
   });
-  return { ...toRaw(formData), customFonts: cf };
+  return cf;
 };
+
+// 预览倍率仅用于当前窗口，不改写导入的卡片数据。
+const previewScale = ref(0.5);
+const buildCardData = () => ({ ...toRaw(formData), customFonts: getCustomFonts(), scale: previewScale.value });
 
 // 自定义字体槽位的 i18n 文案 key
 const fontSlotLabelKeys = {
@@ -984,11 +1155,13 @@ const cardTypeChoices = computed(() => {
 
 // 字体下拉在游戏王/2期卡类下显示
 const showFontSelect = computed(() => isYugioh.value || isYugiohSeries2.value);
-// 是否中文语言：内置中文字体选项仅在简/繁中文下显示
-const isSC = computed(() => formData.language === 'sc');
-const isTC = computed(() => formData.language === 'tc');
-// 是否日文：日文内置字体选项仅在日文下显示
-const isJP = computed(() => formData.language === 'jp');
+const FONT_OPTIONS = {
+  sc: { custom1: 'fontCustom1', custom2: 'fontCustom2', xlsj: 'fontXlsj', fzlb: 'fontFzlb', hklsw7: 'fontHklsw7', kt: 'fontKt' },
+  tc: { custom2: 'fontCustom2', xlsf: 'fontXlsf', hklsw5: 'fontHklsw5', hktfw5: 'fontHktfw5' },
+  jp: { dfgls4: 'fontDfgls4', dfgls5: 'fontDfgls5', rodin: 'fontRodin' },
+};
+const fontOptions = computed(() => FONT_OPTIONS[formData.language] || {});
+
 // 「系统默认」选项的 label 随卡片语言动态变化，准确展示当前语言的默认字体
 const fontDefaultLabelKey = computed(() => {
   const map = {
@@ -1004,49 +1177,63 @@ const fontDefaultLabelKey = computed(() => {
 const showNameAlign = computed(() => isYugioh.value || isYugiohSeries2.value);
 const showNameGradient = computed(() => isYugioh.value || isYugiohSeries2.value);
 const showCardAttr = computed(() => !isYugiohBack.value && !isFieldCenter.value);
-const showAttribute = computed(() => (isYugioh.value && (formData.type === 'monster' || formData.type === 'pendulum')) || (isRushDuel.value && formData.type === 'monster') || (isYugiohSeries2.value && formData.type === 'monster'));
-const showMonsterType = computed(() => isYugioh.value && (formData.type === 'monster' || formData.type === 'pendulum'));
-const showMonsterTypeText = computed(() => (isYugioh.value && (formData.type === 'monster' || formData.type === 'pendulum')) || (isRushDuel.value && formData.type === 'monster') || (isYugiohSeries2.value && formData.type === 'monster'));
-const showLevel = computed(() => (isYugioh.value && formData.type === 'monster' && ['normal', 'effect', 'ritual', 'fusion', 'synchro'].includes(formData.cardType)) || (isRushDuel.value && formData.type === 'monster') || (isYugiohSeries2.value && formData.type === 'monster'));
-const showRank = computed(() => isYugioh.value && ((formData.type === 'monster' && formData.cardType === 'xyz') || (formData.type === 'pendulum' && formData.pendulumType === 'xyz-pendulum')));
+const showMonsterType = computed(() => showCardAttr.value && formData.type === 'monster');
 const showPendulumType = computed(() => isYugioh.value && formData.type === 'pendulum');
-const showPendulumScale = computed(() => isYugioh.value && formData.type === 'pendulum');
-const showPendulumDesc = computed(() => isYugioh.value && formData.type === 'pendulum');
-const showAtk = computed(() => (isYugioh.value && (formData.type === 'monster' || formData.type === 'pendulum')) || (isRushDuel.value && formData.type === 'monster') || (isYugiohSeries2.value && formData.type === 'monster'));
-const showDef = computed(() => (isYugioh.value && ((formData.type === 'monster' && formData.cardType !== 'link') || formData.type === 'pendulum')) || (isRushDuel.value && formData.type === 'monster') || (isYugiohSeries2.value && formData.type === 'monster'));
-const showAtkBar = computed(() => isYugioh.value && (formData.type === 'monster' || formData.type === 'pendulum'));
-const showMaximumAtk = computed(() => isRushDuel.value && formData.type === 'monster');
-const showMonsterIcon = computed(() => formData.type === 'spell' || formData.type === 'trap');
-const showDesc = computed(() => !isYugiohBack.value && !isFieldCenter.value);
-const showPackage = computed(() => isYugioh.value || isRushDuel.value || isYugiohSeries2.value);
-const showPassword = computed(() => isYugioh.value || isRushDuel.value || isYugiohSeries2.value);
+const showAttribute = computed(() => showMonsterType.value || showPendulumType.value);
+const showLinkArrows = computed(() => isYugioh.value && showMonsterType.value && formData.cardType === 'link');
+const showRank = computed(() => isYugioh.value && (
+  (showMonsterType.value && formData.cardType === 'xyz') ||
+  (showPendulumType.value && formData.pendulumType === 'xyz-pendulum')
+));
+const showLevel = computed(() => showAttribute.value && !showRank.value && !showLinkArrows.value);
+const statFields = computed(() => !showAttribute.value ? [] : showLinkArrows.value ? ['atk'] : ['atk', 'def']);
+const statSymbols = computed(() => {
+  if (isYugiohSeries2.value) return ['????', 'X000'];
+  return isRushDuel.value ? ['?'] : ['?', '∞'];
+});
+const showAtkBar = computed(() => isYugioh.value && showAttribute.value);
+const showMaximumAtk = computed(() => isRushDuel.value && showMonsterType.value);
+const showMonsterIcon = computed(() => showCardAttr.value && ['spell', 'trap'].includes(formData.type));
 const showCopyright = computed(() => isYugioh.value || isYugiohSeries2.value);
-const showLaser = computed(() => isYugioh.value || isRushDuel.value || isYugiohSeries2.value);
-const showRare = computed(() => isYugioh.value || isRushDuel.value || isYugiohSeries2.value);
-const showLegend = computed(() => isRushDuel.value);
-const showRadius = computed(() => !isFieldCenter.value);
-const showImage = computed(() => !isYugiohBack.value && !isFieldCenter.value);
-const showLinkArrows = computed(() => isYugioh.value && formData.type === 'monster' && formData.cardType === 'link');
-const showTwentieth = computed(() => isYugioh.value);
+const showLaser = showCardAttr;
+const showLegend = isRushDuel;
+const showTwentieth = isYugioh;
+const rarityOptions = computed(() => {
+  if (isRushDuel.value) return ['sr', 'rr', 'pser'];
+  if (!isYugioh.value) return [];
+  return formData.type === 'pendulum' ? ['ur', 'gr', 'ser', 'gser', 'pser'] : ['dt', 'ur', 'gr', 'hr', 'ser', 'gser', 'pser'];
+});
 
-const imageUrl = ref('');
-const searchLoading = ref(false);
-// 回包代次：只有最新一次搜索允许写入卡片数据；加载态按并发数计数，由最后一个完成者关闭。
-let cardLoadToken = 0;
-let searchLoadingCount = 0;
-const startSearchLoading = () => {
-  searchLoadingCount += 1;
-  searchLoading.value = true;
+const attributeImage = attribute => {
+  const suffix = ['en', 'jp', 'kr', 'astral'].includes(formData.language) ? '-' + formData.language : '';
+  return `${resourcePath}/yugioh/image/attribute-${attribute}${suffix}.png`;
 };
-const stopSearchLoading = () => {
-  searchLoadingCount = Math.max(0, searchLoadingCount - 1);
-  searchLoading.value = searchLoadingCount > 0;
+const raceOptions = computed(() => Object.values(RACE_MAP[formData.language] || RACE_MAP.sc));
+const setRace = race => {
+  const current = String(formData.monsterType || '');
+  const slash = current.search(/[/／]/);
+  formData.monsterType = race + (slash < 0 ? '' : current.slice(slash));
+  updateCard();
 };
-const randomLoading = ref(false);
+
+const showImage = computed(() => showCardAttr.value || (isFieldCenter.value && !formData.cardBack));
+const artworkInput = ref(null);
+const artworkRevision = ref(0);
+const originalArt = ref('');
+const dragging = ref(false);
+const artworkAspect = computed(() => getCardEntry(form.card).aspect || 1);
+
+const matches = shallowRef([]);
+const searchSource = ref('');
 const nameSearchKeyword = ref('');
-const nameSearchLoading = ref(false);
-const cardCid = ref(null);
-const nameSource = ref('cn'); // cn=YGOPro, sc=官方简中, md=Master Duel
+const nameSource = ref('cn');
+let currentSearch;
+const cancelSearch = () => {
+  matches.value = [];
+  currentSearch?.abort();
+  currentSearch = null;
+  searchSource.value = '';
+};
 
 // 参考站 3x3 格子：↖ ↑ ↗ / ← □ → / ↙ ↓ ↘，中间隐藏
 const arrowCells = [
@@ -1066,37 +1253,60 @@ let updateTimer = null;
 // 最近一次由表单写出的 JSON 文本，用于区分「表单同步」与「用户在编辑器里改」
 let jsonSnapshot = '';
 
-// 把表单序列化写回编辑器。卡图是 base64，整段序列化按毫秒计，只在防抖回调里做一次
+// 折叠状态不序列化可能含有大幅 base64 卡图的表单。
 const setJsonText = () => {
+  if (!jsonEditorOpen.value) return;
   jsonData.value = JSON.stringify(formData, null, 2);
   jsonSnapshot = jsonData.value;
 };
 
-const scheduleUpdate = (immediate = false) => {
-  if (immediate) {
-    if (updateTimer) clearTimeout(updateTimer);
-    setJsonText();
-    cardLeaf.value?.setData(buildCardData());
-    return;
-  }
-  if (updateTimer) clearTimeout(updateTimer);
-  updateTimer = setTimeout(() => {
-    setJsonText();
-    cardLeaf.value?.setData(buildCardData());
-  }, 120);
+const toggleJsonEditor = event => {
+  jsonEditorOpen.value = event.target.open;
+  if (jsonEditorOpen.value) setJsonText();
+  else jsonData.value = jsonSnapshot = '';
 };
 
-// 监听 canvas 尺寸变化（字体异步加载后会改变），自动同步包装层
-let canvasResizeObserver = null;
-const observeCanvas = () => {
-  canvasResizeObserver?.disconnect();
-  const canvas = card.value?.querySelector('canvas');
-  if (canvas) {
-    canvasResizeObserver = new ResizeObserver(() => syncCardViewSize());
-    canvasResizeObserver.observe(canvas);
-  }
+const scheduleUpdate = () => {
+  cancelSearch();
+  clearTimeout(updateTimer);
+  updateTimer = setTimeout(updateCard, 120);
 };
 
+const preview = ref(null);
+let previewObserver;
+let autoFit = true;
+
+const setPreviewScale = scale => {
+  previewScale.value = scale;
+  const instance = cardLeaf.value;
+  if (!instance) return;
+  instance.data.scale = scale;
+  instance.updateScale();
+  card.value.style.width = instance.leafer.width + 'px';
+  card.value.style.height = instance.leafer.height + 'px';
+};
+
+const fitPreview = () => {
+  const instance = cardLeaf.value;
+  const el = preview.value;
+  if (!instance || !el) return;
+  const style = getComputedStyle(el);
+  const width = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const height = el.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  if (width <= 0 || height <= 0) return;
+  const fitScale = Math.min(2, Math.min(width / instance.cardWidth, height / instance.cardHeight) * window.devicePixelRatio);
+  if (autoFit) setPreviewScale(Math.floor(fitScale * 1000) / 1000);
+};
+
+const adjustZoom = delta => {
+  autoFit = false;
+  setPreviewScale(Math.min(2, Math.max(0.05, previewScale.value + delta)));
+};
+
+const resetZoom = () => {
+  autoFit = true;
+  fitPreview();
+};
 
 // 默认示例卡（青眼白龙）各语言的完整数据，切换语言时同步切换（避免中文文本用英文字体渲染乱码）
 const DEFAULT_CARD_BY_LANG = {
@@ -1127,45 +1337,41 @@ const DEFAULT_CARD_BY_LANG = {
   },
   astral: {
     name: 'ブルーアイズ・ホワイト・ドラゴン',
-    monsterType: 'ドラゴン族/通常',
-    description: '高い攻撃力を誇る伝説のドラゴン。どんな相手でも粉砕する、その破壊力は計り知れない。',
+    monsterType: 'ドラゴンゾク/ツウジョウ',
+    description: 'たかいこうげきりょくをほこるでんせつのドラゴン。どんなあいてでもふんさいする、そのはかいりょくははかりしれない。',
   },
 };
 
-// 语言切换：已检索到具体卡片（有有效卡密）时，自动用新语言静默重新检索，实现卡名/描述/种族随语言切换
-watch(() => formData.language, lang => {
-  const pwd = (formData.password || '').trim();
-  // 有有效卡密：说明当前卡片来自检索，用新语言重新拉取对应数据（静默，不弹提示）
-  if (/^\d{6,8}$/.test(pwd)) {
-    searchPassword(true);
+// 切换语言只替换上次由卡库填入且未手改的文字，保留裁剪、刻度和其他自定义项。
+let lastLookup;
+function translateFields(previous, next) {
+  for (const key of ['name', 'monsterType', 'description', 'pendulumDescription']) {
+    if (formData[key] === previous[key] && next[key]) formData[key] = next[key];
+  }
+}
+
+const changeLanguage = lang => {
+  if (formData.font !== 'custom' && !Object.hasOwn(fontOptions.value, formData.font)) formData.font = '';
+  const password = String(formData.password || '').trim();
+  if (lastLookup?.password === password) {
+    updateCard();
+    search('language');
     return;
   }
-  // 否则是默认示例卡（无有效卡密）：同步切换各语言完整数据，避免中文文本用英文字体渲染乱码
-  const isDefaultName = ['青眼白龙', '青眼白龍', '青眼の白龍', 'Blue-Eyes White Dragon', '푸른 눈의 백룡', 'ブルーアイズ・ホワイト・ドラゴン'].includes(formData.name);
-  if (isDefaultName && DEFAULT_CARD_BY_LANG[lang]) {
-    const d = DEFAULT_CARD_BY_LANG[lang];
-    formData.name = d.name;
-    formData.monsterType = d.monsterType;
-    formData.description = d.description;
-  }
-  // 切语言时，若当前字体不属于新语言的内置字体，重置为空
-  // 「自定义字体」（custom）跨语言保留
-  const builtinFont = formData.font;
-  if (builtinFont && builtinFont !== 'custom') {
-    const scFonts = ['custom1', 'custom2', 'xlsj', 'fzlb', 'hklsw7', 'kt'];
-    const tcFonts = ['custom2', 'xlsf', 'hklsw5', 'hktfw5'];
-    const jpFonts = ['dfgls4', 'dfgls5', 'rodin'];
-    const valid =
-      (lang === 'sc' && scFonts.includes(builtinFont)) ||
-      (lang === 'tc' && tcFonts.includes(builtinFont)) ||
-      (lang === 'jp' && jpFonts.includes(builtinFont));
-    if (!valid) formData.font = '';
+  const demo = Object.values(DEFAULT_CARD_BY_LANG).find(data =>
+    data.name === formData.name || data.description === formData.description);
+  if (demo && password === getCardEntry(form.card).demo.password) {
+    translateFields(demo, DEFAULT_CARD_BY_LANG[lang]);
   }
   updateCard();
-});
+};
 
 onMounted(async () => {
   changeCard(form.card);
+  window.addEventListener('paste', onPaste);
+  window.addEventListener('keydown', onShortcut);
+  previewObserver = new ResizeObserver(fitPreview);
+  previewObserver.observe(preview.value);
   // 恢复用户自定义字体（跨会话持久化），三槽位并行加载
   await Promise.all(CUSTOM_FONT_SLOTS.map(async slot => {
     const res = await restoreCustomFont(slot);
@@ -1174,7 +1380,7 @@ onMounted(async () => {
     }
   }));
   // 若当前为经典卡，用恢复的自定义字体重绘
-  if (isYugioh.value && cardLeaf.value) {
+  if (isYugioh.value && formData.font === 'custom' && cardLeaf.value) {
     updateCard();
   }
 });
@@ -1189,55 +1395,58 @@ onBeforeUnmount(() => {
     cancelAnimationFrame(sliderFrame);
     sliderFrame = 0;
   }
-  cardLoadToken += 1;
-  canvasResizeObserver?.disconnect();
-  canvasResizeObserver = null;
+  cancelSearch();
+  window.removeEventListener('paste', onPaste);
+  window.removeEventListener('keydown', onShortcut);
+  previewObserver?.disconnect();
   cardLeaf.value?.leafer.destroy();
+  cardLeaf.value = null;
 });
 
 // 卡类型 → 渲染类 + 示例数据；新增卡类型只需在此登记一处
 const CARD_REGISTRY = {
   yugioh: { Card: YugiohCard, demo: yugiohDemo },
-  'rush-duel': { Card: RushDuelCard, demo: rushDuelDemo },
+  'rush-duel': { Card: RushDuelCard, demo: rushDuelDemo, aspect: 1254 / 1258 },
   'yugioh-back': { Card: YugiohBackCard, demo: yugiohBackDemo },
-  'field-center': { Card: FieldCenterCard, demo: fieldCenterDemo },
-  'yugioh-series-2': { Card: YugiohSeries2Card, demo: yugiohSeries2Demo },
+  'field-center': { Card: FieldCenterCard, demo: fieldCenterDemo, aspect: 1308 / 1907 },
+  'yugioh-series-2': { Card: YugiohSeries2Card, demo: yugiohSeries2Demo, aspect: 990 / 1100 },
 };
 
 const getCardEntry = cardType => CARD_REGISTRY[cardType] || CARD_REGISTRY.yugioh;
 
-const changeCard = cardType => {
-  form.card = cardType;
-  cardLeaf.value?.leafer.destroy();
-  // 重置滚动位置，避免旧卡的滚动偏移导致新卡显示偏移
-  if (card.value) {
-    card.value.scrollTop = 0;
-    card.value.scrollLeft = 0;
-  }
-  const { Card, demo: demoSource } = getCardEntry(cardType);
-  // 拷贝一份再改，避免污染模块级示例数据
-  const demo = { ...demoSource, scale: 0.5 }; // 默认缩小到 50% 以便查看完整卡片
+const resourcePath = window.__YG__?.resourcePath ??
+  (import.meta.env.PROD ? './assets/src/assets/yugioh-card' : 'src/assets/yugioh-card');
 
+const replaceForm = (data, original = '', lookupData) => {
+  cancelSearch();
+  lastLookup = lookupData;
+  artworkRevision.value++;
+  originalArt.value = original;
+  clearTimeout(updateTimer);
+  updateTimer = null;
+  nameSearchKeyword.value = '';
   Object.keys(formData).forEach(key => delete formData[key]);
-  Object.assign(formData, demo);
-
-  cardLeaf.value = new Card({
-    view: card.value,
-    data: buildCardData(),
-    resourcePath: window.__YG__?.resourcePath
-      ?? (import.meta.env.PROD
-        ? './assets/src/assets/yugioh-card'
-        : 'src/assets/yugioh-card'),
-  });
-  syncCardViewSize(); // 包装层匹配 canvas 尺寸，flex 自动居中
-  observeCanvas(); // 监听后续异步加载导致的 canvas 尺寸变化
-  setJsonText();
+  Object.assign(formData, data);
 };
 
-
-// 选择字体：只改字体并重绘（语言与字体完全解耦，互不影响）
-const setFont = () => {
-  updateCard();
+// 在当前页面保留每个模板的编辑进度。原图仅用于重新裁剪，不随 JSON 导出。
+const drafts = new Map();
+const changeCard = cardType => {
+  if (form.card === cardType && cardLeaf.value) return;
+  if (cardLeaf.value) {
+    drafts.set(form.card, { data: { ...toRaw(formData) }, original: originalArt.value, lastLookup });
+    jsonEditorOpen.value = false;
+    jsonData.value = jsonSnapshot = '';
+  }
+  form.card = cardType;
+  cardLeaf.value?.leafer.destroy();
+  const { Card, demo } = getCardEntry(cardType);
+  const draft = drafts.get(cardType);
+  replaceForm(draft?.data || demo, draft?.original, draft?.lastLookup);
+  drafts.delete(cardType);
+  cardLeaf.value = new Card({ view: card.value, data: buildCardData(), resourcePath });
+  resetZoom();
+  setJsonText();
 };
 
 // 导入自定义字体到指定槽位（卡名 name / 正文 body / 数值 number）
@@ -1263,20 +1472,34 @@ const importFontSlot = slot => {
 
 // 移除指定槽位的自定义字体
 const removeFontSlot = async slot => {
-  await removeCustomFont(slot);
-  customFonts[slot] = null;
+  try {
+    await removeCustomFont(slot);
+    customFonts[slot] = null;
+    updateCard();
+  } catch {
+    ElMessage.error(t('fontRemoveError'));
+  }
+};
+
+const zoomPercent = value => Math.round(value * 100) + '%';
+
+const setStat = (key, value) => {
+  formData[key] = value;
   updateCard();
+};
+
+const toggleScaleLink = () => {
+  setStat('pendulumScaleRight', formData.pendulumScaleRight == null ? formData.pendulumScale : null);
+};
+
+const setPendulumZoom = zoom => {
+  formData.pendulumDescriptionZoom = zoom;
+  onSliderInput();
 };
 
 const setCardType = type => {
   formData.type = type;
-  if (isYugioh.value) {
-    if (type === 'pendulum') {
-      formData.pendulumType = 'normal-pendulum';
-    } else if (type === 'monster') {
-      formData.cardType = 'normal';
-    }
-  }
+  if (formData.rare && !rarityOptions.value.includes(formData.rare)) formData.rare = '';
   updateCard();
 };
 
@@ -1288,6 +1511,7 @@ const onCardTypeChange = () => {
 };
 
 const updateCard = () => {
+  cancelSearch();
   // 取消待执行防抖，避免旧数据覆盖当前更新
   if (updateTimer) {
     clearTimeout(updateTimer);
@@ -1302,92 +1526,66 @@ const updateCard = () => {
 };
 
 const resetCard = () => {
-  const demo = { ...getCardEntry(form.card).demo, scale: 0.5 };
-  Object.keys(formData).forEach(key => delete formData[key]);
-  Object.assign(formData, demo);
-  cardLeaf.value?.setData(buildCardData());
-  setJsonText();
+  replaceForm(getCardEntry(form.card).demo);
+  resetZoom();
+  updateCard();
   ElMessage.success(t('resetSuccess'));
 };
 
-const exportImage = () => {
-  if (!cardLeaf.value?.leafer) return;
-  const name = (formData.name || '卡片').replace(/[/:*?"<>|]/g, '-');
-  const leafer = cardLeaf.value.leafer;
-  const pixelRatio = window.devicePixelRatio || 1;
-  // 画布逻辑尺寸已按视图缩放与设备像素比折算过，倍率直接乘在此尺寸上
-  const { ratio, downscaled } = clampExportRatio(leafer.width, leafer.height, exportScale.value, pixelRatio);
-  leafer.export(`${name}.png`, {
-    screenshot: true,
-    pixelRatio: downscaled ? ratio : pixelRatio,
-    scale: downscaled ? 1 : exportScale.value,
-  }).then(() => {
-    if (downscaled) ElMessage.warning(t('exportImageDownscaled'));
-  }).catch(err => {
-    // export 返回 Promise，不捕获会静默失败
-    console.error('[exportImage] 导出失败:', err);
-    ElMessage.error(t('exportImageError'));
-  });
-};
-
-// 批量导出：读取一个或多个 JSON 文件（单张对象或数组），逐张渲染并下载 PNG。
-// 每张之间留出渲染间隙，最后恢复用户当前正在编辑的卡片数据。
 const batchInput = ref(null);
 const batchLoading = ref(false);
+const exporting = ref(false);
 
-const batchExport = () => {
-  batchInput.value?.click();
+const exportImage = async () => {
+  if (exporting.value || batchLoading.value) return;
+  exporting.value = true;
+  try {
+    const { Card } = getCardEntry(form.card);
+    const data = { ...toRaw(formData), customFonts: getCustomFonts() };
+    if (await exportCardPng(Card, resourcePath, data, exportScale.value)) {
+      ElMessage.warning(t('exportImageDownscaled'));
+    }
+  } catch (err) {
+    console.error('[exportImage] 导出失败:', err);
+    ElMessage.error(t('exportImageError'));
+  } finally {
+    exporting.value = false;
+  }
 };
 
-const waitForRender = () => new Promise(resolve => {
-  requestAnimationFrame(() => setTimeout(resolve, 150));
-});
-
 const onBatchFiles = async event => {
-  const files = [...(event.target.files || [])];
+  const files = [...event.target.files];
   event.target.value = '';
-  if (!files.length || !cardLeaf.value?.leafer) {
-    return;
-  }
-  const snapshot = JSON.parse(JSON.stringify(toRaw(formData)));
-  const baseData = getCardEntry(form.card).demo;
+  if (!files.length || exporting.value || batchLoading.value) return;
+  const { Card, demo } = getCardEntry(form.card);
+  const customFonts = getCustomFonts();
+  const scale = exportScale.value;
   batchLoading.value = true;
   let exported = 0;
+  let downscaled = false;
   try {
     for (const file of files) {
       const parsed = JSON.parse(await file.text());
-      const list = Array.isArray(parsed) ? parsed : [parsed];
-      for (const raw of list) {
-        const data = isForeignCard(raw) ? normalizeForeignCard(raw) : raw;
-        Object.keys(formData).forEach(key => delete formData[key]);
-        Object.assign(formData, { ...baseData, ...data });
-        cardLeaf.value.setData(buildCardData());
-        await waitForRender();
-        const name = (formData.name || `card-${exported + 1}`).replace(/[/:*?"<>|]/g, '-');
-        await cardLeaf.value.leafer.export(`${name}.png`, {
-          screenshot: true,
-          pixelRatio: window.devicePixelRatio || 1,
-          scale: exportScale.value,
-        });
+      for (const raw of Array.isArray(parsed) ? parsed : [parsed]) {
+        const data = { ...readCardData(raw, demo), customFonts };
+        const limited = await exportCardPng(Card, resourcePath, data, scale, `card-${exported + 1}`);
+        downscaled ||= limited;
         exported += 1;
       }
     }
+    if (downscaled) ElMessage.warning(t('exportImageDownscaled'));
     ElMessage.success(`${t('batchExportDone')} ${exported}`);
   } catch (err) {
     console.error('[batchExport] 批量导出失败:', err);
     ElMessage.error(t('batchExportFail'));
   } finally {
-    Object.keys(formData).forEach(key => delete formData[key]);
-    Object.assign(formData, snapshot);
-    cardLeaf.value?.setData(buildCardData());
-    setJsonText();
     batchLoading.value = false;
   }
 };
 
 // 导出 JSON 数据
 const exportData = () => {
-  const name = (formData.name || '卡片').replace(/[/:*?"<>|]/g, '-');
+  const name = cardFileName(formData.name);
   const jsonStr = JSON.stringify(formData, null, 2);
   const blob = new Blob([jsonStr], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -1407,141 +1605,69 @@ const importData = () => {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = '.json';
-  input.onchange = e => {
-    const file = e.target.files[0];
+  input.onchange = async event => {
+    const file = event.target.files[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      try {
-        const parsed = JSON.parse(ev.target.result);
-        // 外部工具的字段名不同，先归一化再合并；本项目导出数据走原路径
-        const data = isForeignCard(parsed) ? normalizeForeignCard(parsed) : parsed;
-        // 与当前卡类型的默认值合并，避免导入旧/残缺数据丢失字段
-        const merged = { ...getCardEntry(form.card).demo, ...data };
-        Object.keys(formData).forEach(key => delete formData[key]);
-        Object.assign(formData, merged);
-        if (cardLeaf.value) {
-          cardLeaf.value.setData(buildCardData());
-        }
-        setJsonText();
-        ElMessage.success(t('importSuccess'));
-      } catch (err) {
-        ElMessage.error(t('importError'));
-      }
-    };
-    reader.readAsText(file);
+    try {
+      const parsed = JSON.parse(await file.text());
+      replaceForm(readCardData(parsed, getCardEntry(form.card).demo));
+      updateCard();
+      ElMessage.success(t('importSuccess'));
+    } catch {
+      ElMessage.error(t('importError'));
+    }
   };
   input.click();
-};
-
-// 让 card-view 包装层匹配 canvas 实际尺寸，配合 flex 居中
-const syncCardViewSize = () => {
-  if (!card.value) return;
-  const canvas = card.value.querySelector('canvas');
-  if (!canvas) return;
-  // 用 offsetWidth（CSS像素）而非 canvas.width（属性像素，受 devicePixelRatio 影响）
-  card.value.style.width = canvas.offsetWidth + 'px';
-  card.value.style.height = canvas.offsetHeight + 'px';
-};
-
-// 仅更新画布，不刷新 JSON 编辑器（用于缩放等仅改视图的操作）
-const updateCanvasOnly = () => {
-  if (cardLeaf.value) {
-    cardLeaf.value.setData(buildCardData());
-  }
-  syncCardViewSize();
 };
 
 // 排版滑杆拖动预览：每帧最多刷新一次画布，且不写 JSON 编辑器。
 // 指针移动频率高于渲染帧率，逐次刷新会排队堆积成卡顿；写 JSON 又会序列化整张卡。
 let sliderFrame = 0;
 const onSliderInput = () => {
+  cancelSearch();
   if (sliderFrame) {
     return;
   }
   sliderFrame = requestAnimationFrame(() => {
     sliderFrame = 0;
-    updateCanvasOnly();
+    cardLeaf.value?.setData(buildCardData());
   });
 };
 
-const zoomIn = () => {
-  formData.scale = Math.min(2, (formData.scale || 0.5) + 0.1);
-  updateCanvasOnly();
+// 只处理真实文件，文本拖放、普通粘贴和输入框的快捷键仍由浏览器处理。
+const onDragOver = event => {
+  if (!event.dataTransfer.types.includes('Files')) return;
+  event.preventDefault();
+  dragging.value = showImage.value && !document.querySelector('dialog[open]');
+  event.dataTransfer.dropEffect = dragging.value ? 'copy' : 'none';
 };
 
-const zoomOut = () => {
-  formData.scale = Math.max(0.3, (formData.scale || 0.5) - 0.1);
-  updateCanvasOnly();
+const onDragLeave = event => {
+  if (!event.currentTarget.contains(event.relatedTarget)) dragging.value = false;
 };
 
-const resetZoom = () => {
-  formData.scale = 0.5;
-  updateCanvasOnly();
+const onDrop = event => {
+  if (!event.dataTransfer.types.includes('Files')) return;
+  event.preventDefault();
+  dragging.value = false;
+  if (!showImage.value || document.querySelector('dialog[open]')) return;
+  artworkInput.value?.loadFile(event.dataTransfer.files[0]);
 };
 
-// 卡图边长上限：1200 已覆盖 5x 导出的清晰度需求，再大只会让 base64 字符串在
-// 表单、JSON 编辑器、画布之间重复复制
-const MAX_IMAGE_SIDE = 1200;
-const MAX_ORIGINAL_BYTES = 400 * 1024;
-
-// 读取用户上传的卡图：小图原样保留，大图缩放到上限并转 JPEG，避免几十 MB 的 base64 常驻
-const readCardImage = file => new Promise((resolve, reject) => {
-  if (file.size <= MAX_ORIGINAL_BYTES) {
-    const reader = new FileReader();
-    reader.onload = event => resolve(event.target.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-    return;
-  }
-  const url = URL.createObjectURL(file);
-  const image = new Image();
-  image.onload = () => {
-    const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(image.width, image.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(image.width * scale);
-    canvas.height = Math.round(image.height * scale);
-    const ctx = canvas.getContext('2d');
-    // JPEG 没有透明通道，先铺白底，避免透明区域变黑
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-    URL.revokeObjectURL(url);
-    resolve(canvas.toDataURL('image/jpeg', 0.92));
-  };
-  image.onerror = err => {
-    URL.revokeObjectURL(url);
-    reject(err);
-  };
-  image.src = url;
-});
-
-// 图片上传
-const onFileUpload = async file => {
-  try {
-    formData.image = await readCardImage(file.raw);
-    updateCard();
-  } catch {
-    ElMessage.error(t('imageError'));
+const onPaste = event => {
+  if (!showImage.value || event.defaultPrevented || event.target.closest?.('dialog, input, textarea, [contenteditable]')) return;
+  const file = Array.from(event.clipboardData?.files || []).find(item => item.type.startsWith('image/'));
+  if (file) {
+    event.preventDefault();
+    artworkInput.value?.loadFile(file);
   }
 };
 
-const setImageUrl = () => {
-  if (imageUrl.value.trim()) {
-    formData.image = imageUrl.value.trim();
-    updateCard();
-    imageUrl.value = '';
-  }
-};
-
-const clearImage = () => {
-  formData.image = '';
-  updateCard();
-};
-
-const onImageError = () => {
-  // 图片加载失败仅提示，不自动清空：网络抖动/临时失败时保留用户输入，由用户自行决定（可点移除按钮）
-  ElMessage.warning(t('imageError'));
+const onShortcut = event => {
+  if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey ||
+    !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
+  event.preventDefault();
+  if (!event.repeat && !document.querySelector('dialog[open]')) exportImage();
 };
 
 // 连接箭头
@@ -1557,30 +1683,6 @@ const toggleArrow = val => {
   updateCard();
 };
 
-// ──────────────────────────────────────────────
-// 随机生成（从本地全卡密列表真随机，卡密数据来自 ygotoken.com）
-// ──────────────────────────────────────────────
-let cardIdCache = null;
-
-const randomGenerate = async () => {
-  randomLoading.value = true;
-  try {
-    if (!cardIdCache) {
-      cardIdCache = await fetchJsonWithTimeout('./card-ids.json');
-    }
-    const id = cardIdCache[Math.floor(Math.random() * cardIdCache.length)];
-    formData.password = String(id);
-    await searchPassword();
-  } catch {
-    ElMessage.error(t('randomFail'));
-  } finally {
-    randomLoading.value = false;
-  }
-};
-
-// ──────────────────────────────────────────────
-// 密码搜索：调用 ygocdb.com API 自动填充卡片数据
-// ──────────────────────────────────────────────
 // 构建 ygotoken 卡图 URL（三环境：DEV 代理 / HTTPS 用 weserv 桥接 / HTTP·EXE 直连）
 const getYgotokenImageUrl = cid => {
   if (!cid) return '';
@@ -1596,270 +1698,67 @@ const getYgotokenImageUrl = cid => {
   return `http://www.ygotoken.com/images/webp/${cid}.webp`;
 };
 
-// 加载 ygotoken 全量卡片缓存（仅用于 cid→卡图 和 补充译名）
-let ygotokenCache = null;
-let ygotokenCacheFailedAt = 0;
-const loadYgotokenCache = async () => {
-  if (ygotokenCache) return ygotokenCache;
-  // 失败后 30 秒内不重复拉取全量卡表，超时后再试，避免一次瞬时故障使兜底永久失效
-  if (Date.now() - ygotokenCacheFailedAt < 30000) return [];
+const lookup = createCardSearch(import.meta.env.DEV
+  ? '/ygotoken-api/api/cards'
+  : window.location.protocol === 'https:' ? 'https://www.ygotoken.com/api/cards' : 'http://www.ygotoken.com/api/cards');
+
+const search = async (source, selectedPassword) => {
+  if (updateTimer) updateCard();
+  const silent = source === 'language';
+  const query = String(source === 'name' ? nameSearchKeyword.value : formData.password || '').trim();
+  cancelSearch();
+  const controller = new AbortController();
+  currentSearch = controller;
+  searchSource.value = source;
   try {
-    // ygotoken 站点仅支持 http；HTTPS 静态页无法直连（主路径 ygocdb 已提供 cid，此处仅兜底）
-    const url = import.meta.env.DEV
-      ? '/ygotoken-api/api/cards'
-      : (window.location.protocol === 'https:'
-        ? 'https://www.ygotoken.com/api/cards'
-        : 'http://www.ygotoken.com/api/cards');
-    ygotokenCache = await fetchJsonWithTimeout(url, {}, 20000);
-    return ygotokenCache;
-  } catch {
-    ygotokenCacheFailedAt = Date.now();
-    return [];
-  }
-};
-
-// 英文卡片数据搜索：使用 ygoprodeck 公开 API（含英文名、英文描述、英文种族、卡图）
-const searchPasswordEn = async (pwd, silent = false, requestToken) => {
-  try {
-    const result = await fetchJsonWithTimeout(`https://db.ygoprodeck.com/api/v7/cardinfo.php?id=${pwd}`);
-    if (requestToken !== cardLoadToken) return;
-    const card = result?.data?.[0];
-    if (!card) { if (!silent) ElMessage.warning(t('passwordNotFound')); return; }
-
-    // frameType 映射主类型 + 卡类
-    const [mainType, cardTypeOrPendulum] = YGOPRODECK_FRAME[card.frameType] || ['monster', 'normal'];
-    formData.type = mainType;
-    formData.attribute = YGOPRODECK_ATTR[card.attribute] || '';
-
-    // 卡名：ygoprodeck 的 name 即英文名
-    formData.name = card.name || '';
-
-    // 种族/类型：模拟官方英文卡的卡框显示（Dragon/Normal、Dragon/Fusion/Effect、Dragon/Pendulum/Effect 等）
-    // - type 字符串如 "Pendulum Effect Monster" / "Fusion Monster" / "Normal Spell"
-    // - 去掉包框词 Monster/Spell/Trap，再按单词切分并转 Title Case（首字母大写，对齐官方英文卡）
-    const englishType = (card.type || '').replace(/\b(Monster|Spell|Trap)\b/g, '').trim();
-    const typeParts = englishType.split(' ').filter(Boolean).map(s => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase());
-    formData.monsterType = [card.race, ...typeParts].filter(Boolean).join('/');
-
-    // ATK/DEF/等级/阶级
-    formData.atk = card.atk ?? 0;
-    formData.def = card.def ?? 0;
-
-    if (mainType === 'pendulum') {
-      // 灵摆卡：cardTypeOrPendulum 是 pendulumType（如 normal-pendulum）
-      formData.pendulumType = cardTypeOrPendulum;
-      formData.cardType = cardTypeOrPendulum.replace('-pendulum', '');
-      formData.pendulumScale = card.scale ?? 0;
-      formData.level = card.level ?? 0;
-      formData.rank = 0;
-      formData.arrowList = [];
-      // 灵摆卡：ygoprodeck 提供独立的 pend_desc / monster_desc 字段，直接使用
-      formData.pendulumDescription = (card.pend_desc || '').trim();
-      formData.description = (card.monster_desc || '').trim();
-    } else if (mainType === 'monster') {
-      formData.cardType = cardTypeOrPendulum;
-      formData.pendulumScale = 0;
-      formData.pendulumType = 'normal-pendulum';
-      formData.pendulumDescription = '';
-      formData.description = card.desc || '';
-      if (cardTypeOrPendulum === 'xyz') {
-        formData.rank = card.level ?? 0;
-        formData.level = 0;
-        formData.arrowList = [];
-      } else if (cardTypeOrPendulum === 'link') {
-        formData.level = card.linkval ?? 0;
-        formData.rank = 0;
-        formData.arrowList = (card.linkmarkers || []).map(m => YGOPRODECK_MARKERS[m]).filter(Boolean);
-      } else {
-        formData.level = card.level ?? 0;
-        formData.rank = 0;
-        formData.arrowList = [];
-      }
-    } else {
-      // 魔法/陷阱
-      formData.cardType = 'normal';
-      formData.pendulumScale = 0;
-      formData.pendulumType = 'normal-pendulum';
-      formData.pendulumDescription = '';
-      formData.description = card.desc || '';
-      formData.level = 0;
-      formData.rank = 0;
-      formData.arrowList = [];
-      formData.icon = YGOPRODECK_ICON[card.race] ?? '';
-    }
-
-    formData.atkBar = mainType === 'monster' || mainType === 'pendulum';
-
-    // 卡图：统一走 ygotoken（与中文模式一致），需通过 ygocdb 拿 cid
-    let cid = null;
-    try {
-      const ygocdb = await fetchJsonWithTimeout(`https://ygocdb.com/api/v0/card/${pwd}?show=all`);
-      cid = ygocdb?.cid || null;
-      if (!cid) {
-        const cache = await loadYgotokenCache();
-        const ygocard = cache.find(c => String(c.id) === pwd);
-        if (ygocard) cid = ygocard.cid || null;
-      }
-    } catch { /* 忽略 cid 查找失败 */ }
-
-    if (requestToken !== cardLoadToken) return;
-    if (cid) {
-      formData.image = getYgotokenImageUrl(cid);
-    } else {
-      formData.image = '';
-      if (!silent) ElMessage.warning(t('noImage'));
-    }
-
-    updateCard();
-    if (!silent) ElMessage.success(`${t('randomOne')}: ${formData.name}`);
-  } catch {
-    if (requestToken !== cardLoadToken) return;
-    if (!silent) ElMessage.error(t('networkError'));
-  }
-};
-
-const searchPassword = async (silent = false) => {
-  const pwd = (formData.password || '').trim();
-  if (!pwd) { if (!silent) ElMessage.warning(t('pleaseInputPassword')); return; }
-  if (!/^\d{6,8}$/.test(pwd)) { if (!silent) ElMessage.warning(t('passwordInvalid')); return; }
-  const requestToken = ++cardLoadToken;
-  if (!silent) startSearchLoading();
-  try {
-    const lang = formData.language || 'sc';
-
-    // 英文模式：使用 ygoprodeck 公开英文数据源（含英文描述）
-    if (lang === 'en') {
-      await searchPasswordEn(pwd, silent, requestToken);
+    const result = await lookup({
+      source: selectedPassword ? 'password' : source,
+      query: selectedPassword || query,
+      language: formData.language,
+      nameSource: nameSource.value,
+    }, controller.signal);
+    if (controller.signal.aborted) return;
+    if (result.matches) {
+      matches.value = result.matches;
       return;
     }
-
-    // 主数据源：百鸽 API ?show=all（顶层含全译名 + text.types 含箭头）
-    const ygocdb = await fetchJsonWithTimeout(`https://ygocdb.com/api/v0/card/${pwd}?show=all`);
-    if (requestToken !== cardLoadToken) return;
-    if (!ygocdb?.data) { if (!silent) ElMessage.warning(t('passwordNotFound')); return; }
-
-    const ocgData = ygocdb.data;
-    const textData = ygocdb.text || {};
-    const { type: mainType, labels, cardType: subType } = parseOcgType(ocgData.type, lang);
-    const raceName = getRaceName(ocgData.race, lang);
-    const attrKey = ATTR_KEY[ocgData.attribute] || '';
-    const hasPendulum = mainType === 'pendulum';
-    const L = getTypeLabels(lang);
-    const raceText = raceName ? (
-      hasPendulum
-        ? `${raceName}/${labels.filter(l => l !== L.effect && l !== L.normal).join('/')}${labels.some(l => l !== L.normal) ? `/${L.pendulum}/` : '/'}${labels.includes(L.normal) ? L.normal : L.effect}`.replace(/\/+/g, '/')
-        : `${raceName}/${labels.join('/')}`
-    ) : '';
-
-    // 卡名：英文/日文直接取对应语言字段；韩文接口无字段回退英文；中文按译名来源取
-    let cardName = '';
-    if (lang === 'en') {
-      cardName = ygocdb.en_name || '';
-    } else if (lang === 'jp' || lang === 'astral') {
-      cardName = ygocdb.jp_name || '';
-    } else if (lang === 'kr') {
-      cardName = ygocdb.en_name || ygocdb.cn_name || ygocdb.sc_name || '';
-    } else {
-      const nameMap = {
-        cn: ygocdb.cn_name || ygocdb.cnocg_n || ygocdb.nwbbs_n,
-        nwbbs: ygocdb.nwbbs_n,
-        cnocg: ygocdb.cnocg_n,
-        sc: ygocdb.sc_name,
-        md: ygocdb.md_name,
-      };
-      cardName = nameMap[nameSource.value] || ygocdb.cn_name || ygocdb.sc_name || '';
+    if (result.warning) {
+      if (!silent) ElMessage.warning(t(result.warning));
+      return;
     }
-    formData.name = cardName;
-    // 卡图：从 ygotoken 缓存获取 cid
-    cardCid.value = ygocdb.cid || null;
-    if (!cardCid.value) {
-      try {
-        const cache = await loadYgotokenCache();
-        const ygocard = cache.find(c => String(c.id) === pwd);
-        if (ygocard) cardCid.value = ygocard.cid || null;
-      } catch { /* 忽略 */ }
+    if (silent) {
+      translateFields(lastLookup, result.data);
+      lastLookup = result.data;
+      updateCard();
+      return;
     }
-    if (requestToken !== cardLoadToken) return;
-    formData.type = mainType;
-    formData.cardType = subType;
-    formData.attribute = attrKey;
-    const rawLevel = ocgData.level;
-    if (subType === 'xyz') {
-      formData.rank = rawLevel;
-      formData.level = 0;
-    } else if (subType === 'link') {
-      formData.level = rawLevel & 0xFF;
-      formData.rank = 0;
-      // 从 text.types 解析箭头标记，渲染层需要数字 1-8（顺序：上→右上→右→右下→下→左下→左→左上）
-      const arrowMap = { '↑': 1, '↗': 2, '→': 3, '↘': 4, '↓': 5, '↙': 6, '←': 7, '↖': 8 };
-      const typesStr = (textData.types || '');
-      formData.arrowList = [];
-      for (const [char, idx] of Object.entries(arrowMap)) {
-        if (typesStr.includes(`[${char}]`)) formData.arrowList.push(idx);
-      }
-    } else {
-      formData.level = rawLevel >= 0x10000 ? (rawLevel & 0xFF) : (rawLevel <= 13 ? rawLevel : 0);
-      formData.rank = 0;
-      formData.arrowList = [];
+    if (!isYugioh.value && (result.data.type === 'pendulum' ||
+      ['synchro', 'xyz', 'link'].includes(result.data.cardType))) {
+      ElMessage.warning(t('unsupportedFrame'));
+      return;
     }
-    formData.monsterType = raceText;
-    formData.atk = ocgData.atk ?? 0;
-    formData.def = ocgData.def ?? 0;
-
-    // 魔法/陷阱：设置 logo 图标
-    const spellTrapIcons = { 0x80: 'ritual', 0x10000: 'quick-play', 0x20000: 'continuous', 0x40000: 'equip', 0x80000: 'field', 0x100000: 'counter' };
-    const iconKey = Object.keys(spellTrapIcons).find(k => ocgData.type & Number(k));
-    formData.icon = mainType === 'spell' || mainType === 'trap' ? (spellTrapIcons[iconKey] || '') : '';
-
-    // 灵摆卡拆分：百鸽 API 中灵摆效果(pdesc)和怪兽效果(desc)是两个独立字段
-    const rawDesc = (textData.desc || '').trim();
-    if (mainType === 'pendulum') {
-      formData.pendulumDescription = (textData.pdesc || '').trim();
-      formData.description = rawDesc;
-    } else {
-      formData.pendulumDescription = '';
-      formData.description = rawDesc;
+    // 卡密、卡名、属性和卡图一起提交，避免慢响应把两次搜索的内容拼在一起。
+    lastLookup = result.data;
+    artworkRevision.value++;
+    originalArt.value = '';
+    if (isYugioh.value) {
+      formData.pendulumScaleRight = null;
+      formData.pendulumDescriptionZoom = null;
     }
-    formData.atkBar = mainType === 'monster' || mainType === 'pendulum';
-    if (mainType === 'pendulum') {
-      formData.pendulumScale = (rawLevel >> 16) & 0xFF;
-      formData.pendulumType = toPendulumType(subType);
-    }
-
-    // 卡图：ygotoken 的 WebP 高清艺术插画（1200×1200）
-    if (cardCid.value) {
-      formData.image = getYgotokenImageUrl(cardCid.value);
-    } else {
-      formData.image = '';
-      if (!silent) ElMessage.warning(t('noImage'));
-    }
-
+    Object.assign(formData, result.data, { image: getYgotokenImageUrl(result.cid) });
+    if (source === 'name') nameSearchKeyword.value = '';
     updateCard();
-    if (!silent) ElMessage.success(`${t('randomOne')}: ${formData.name}`);
-  } catch (e) {
-    if (requestToken !== cardLoadToken) return;
-    if (!silent) ElMessage.error(t('networkError'));
-    cardCid.value = null;
+    if (!result.cid) ElMessage.warning(t('noImage'));
+    ElMessage.success(formData.name);
+  } catch {
+    if (!silent && !controller.signal.aborted) {
+      ElMessage.error(t(source === 'random' ? 'randomFail' : 'networkError'));
+    }
   } finally {
-    if (!silent) stopSearchLoading();
-  }
-};
-
-// 卡名搜索（百鸽 API）
-const searchByName = async () => {
-  const kw = nameSearchKeyword.value.trim();
-  if (!kw) { ElMessage.warning(t('pleaseInputName')); return; }
-  nameSearchLoading.value = true;
-  try {
-    const result = await fetchJsonWithTimeout(`https://ygocdb.com/api/v0/?search=${encodeURIComponent(kw)}`);
-    if (!result?.result?.length) { ElMessage.warning(t('nameNotFound')); return; }
-    formData.password = String(result.result[0].id);
-    nameSearchKeyword.value = '';
-    await searchPassword();
-  } catch (e) {
-    ElMessage.error(t('networkError'));
-  } finally {
-    nameSearchLoading.value = false;
+    if (controller === currentSearch) {
+      currentSearch = null;
+      searchSource.value = '';
+    }
   }
 };
 
@@ -1867,26 +1766,21 @@ const searchByName = async () => {
 watch(() => jsonData.value, newVal => {
   // jsonData 由表单同步写入时与快照完全一致，直接跳过：
   // 否则每次输入都会 delete + assign 重建整个 formData，触发全量重算并打断输入框状态
-  if (newVal === jsonSnapshot) {
-    return;
-  }
+  if (!jsonEditorOpen.value || newVal === jsonSnapshot) return;
   try {
-    const parsed = JSON.parse(newVal);
-    if (!parsed || typeof parsed !== 'object') return;
-    Object.keys(formData).forEach(key => delete formData[key]);
-    Object.assign(formData, parsed);
-    if (cardLeaf.value) {
-      cardLeaf.value.setData(buildCardData());
-    }
+    const data = readCardData(JSON.parse(newVal), getCardEntry(form.card).demo);
+    replaceForm(data, data.image === formData.image ? originalArt.value : '', lastLookup);
+    cardLeaf.value?.setData(buildCardData());
   } catch {
-    // JSON 格式错误时不报错，用户在 JSON 编辑器中自行修正
+    // 编辑过程中暂时无效的 JSON 不影响当前预览。
   }
 });
 
 // 一键注音：把卡名与描述转成 [汉字(假名)] 语法，渲染层直接显示注音。
 // 读音来自常用词表与常用汉字表，专有名词仍需人工核对。
 const PHONETIC_FIELDS = ['name', 'effect', 'description', 'pendulumDescription'];
-const autoPhonetic = () => {
+const autoPhonetic = async () => {
+  const { hasRuby, toRubyText } = await import('@/utils/ruby');
   let changed = 0;
   PHONETIC_FIELDS.forEach(key => {
     const raw = formData[key];
@@ -1925,57 +1819,81 @@ const autoPhonetic = () => {
   min-height: 0;
 }
 
-// 左侧卡片预览区
+// 左侧预览区。使用自动外边距，放大后左上角仍可滚动到达。
 .card-preview {
   flex: 1;
-  min-width: 400px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  background: linear-gradient(135deg, #e8eaef 0%, #f5f7fa 100%);
+  background: radial-gradient(#cbd4e3 0.8px, transparent 1px) 0 0 / 18px 18px, #edf1f7;
+}
 
-  .card-canvas {
+.card-canvas {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  padding: 24px;
+  min-height: 0;
+
+  .card-view {
+    position: relative;
+    margin: auto;
+    flex: none;
+    box-shadow: 0 10px 22px -7px #14284655, 0 2px 5px #14284622;
+    border-radius: 2%;
+  }
+}
+
+.action-toolbar,
+.preview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  padding: 12px 16px;
+  background: #fff;
+
+  .toolbar-spacer {
     flex: 1;
-    overflow: auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 30px;
-    min-height: 0;
-
-    .card-view {
-      position: relative;  // Leafer canvas absolute 的锚点
-      flex-shrink: 0;      // 被 flex 居中，不压缩
-      // 宽高由 JS 根据 canvas 实际尺寸动态设置
-    }
   }
 
-  .preview-toolbar {
+  .el-button {
+    height: 30px;
+    margin-left: 0;
+    font-size: 13px;
+
+    :deep(.el-icon) { font-size: 15px; }
+  }
+}
+
+.action-toolbar {
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.preview-toolbar {
+  border-top: 1px solid var(--el-border-color-lighter);
+
+  .el-button-group { flex: none; }
+
+  .export-controls {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 16px;
-    background: #fff;
-    border-top: 1px solid #e4e7ed;
-    box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.04);
-
-    .toolbar-spacer {
-      flex: 1;
-    }
-
-    .zoom-text {
-      font-size: 12px;
-      color: #606266;
-      padding: 0 8px;
-      min-width: 44px;
-      text-align: center;
-    }
+    gap: inherit;
   }
+
+  .zoom-text {
+    font-variant-numeric: tabular-nums;
+    min-width: 74px;
+    .el-icon { margin-left: 5px; }
+  }
+
+  :deep(.el-select__wrapper) { min-height: 30px; }
 }
 
 // 右侧参数面板
 .param-panel {
-  width: 380px;
+  width: clamp(380px, 29vw, 440px);
   flex-shrink: 0;
   background: #fff;
   border-left: 1px solid #e4e7ed;
@@ -1984,36 +1902,39 @@ const autoPhonetic = () => {
   overflow: hidden;
 }
 
-// 顶部标题
 .param-header {
-  padding: 14px 16px 10px;
-  border-bottom: 1px solid #ebeef5;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
 
-  .param-header-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+.param-header-row,
+.param-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.param-header-row {
+  justify-content: space-between;
+}
+
+.param-title {
+  min-height: 30px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #1a2b46;
+
+  .el-icon {
+    font-size: 21px;
+    color: var(--el-color-primary);
   }
 
-  .param-title {
-    font-size: 15px;
-    font-weight: 600;
-    color: #303133;
-    margin: 0 0 4px;
-
-    .version-tag {
-      font-size: 11px;
-      font-weight: 400;
-      color: #909399;
-      margin-left: 6px;
-    }
-  }
-
-  .param-desc {
+  .version-tag {
     font-size: 11px;
-    color: #909399;
-    margin: 0;
+    font-weight: 400;
+    color: #687991;
   }
 }
 
@@ -2038,27 +1959,28 @@ const autoPhonetic = () => {
 
     &:hover {
       color: var(--el-color-primary);
-      background: rgba(64, 158, 255, 0.08);
+      background: var(--el-color-primary-light-9);
     }
 
     &.active {
       background: var(--el-color-primary);
       color: #fff;
-      box-shadow: 0 2px 4px rgba(64, 158, 255, 0.3);
+      box-shadow: 0 2px 4px var(--el-color-primary-light-7);
       font-weight: 600;
     }
   }
 }
 
-// 滚动表单区
-.form-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding: 8px 0;
-}
+.png-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #566781;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 
-.form-inner {
-  padding: 0 16px 16px;
+  &.limited { color: #9b5b0b; }
 }
 
 // 页面底部 API 来源声明
@@ -2131,7 +2053,7 @@ const autoPhonetic = () => {
     flex-shrink: 0;
     width: 56px;
     font-size: 12px;
-    color: #909399;
+    color: #63718a;
     text-align: right;
     line-height: 1.4;
   }
@@ -2156,6 +2078,29 @@ const autoPhonetic = () => {
     }
   }
 
+  .el-radio-group {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+
+    :deep(.el-radio-button__inner) {
+      width: 100%;
+      padding: 8px 3px;
+      font-size: 13px;
+      white-space: normal;
+    }
+  }
+
+  .switch-group,
+  .switch-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    color: var(--el-text-color-regular);
+    font-size: 12px;
+  }
+
   .color-row {
     display: flex;
     align-items: center;
@@ -2163,7 +2108,7 @@ const autoPhonetic = () => {
 
     .color-tip {
       font-size: 11px;
-      color: #909399;
+      color: #63718a;
     }
   }
 
@@ -2178,26 +2123,57 @@ const autoPhonetic = () => {
 
     .slider-wrap {
       flex: 1;
+      padding: 0 9px;
       .slider-val {
         display: block;
         font-size: 11px;
-        color: #909399;
+        color: #63718a;
         text-align: right;
       }
     }
   }
 
-  // 输入框提示
-  .input-with-hint {
-    flex: 1;
-    .hint {
-      display: block;
-      font-size: 10px;
-      color: #909399;
-      text-align: right;
-      line-height: 1.4;
+  .stat-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    .el-input-number {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .el-button {
+      min-width: 34px;
+      height: 30px;
+      margin: 0;
+      padding-inline: 6px;
     }
   }
+
+  &.zoom-field {
+    gap: 16px;
+
+    output {
+      flex: none;
+      width: 40px;
+      font-size: 12px;
+      text-align: right;
+      color: var(--el-text-color-regular);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+}
+
+.astral-hint {
+  margin: 0 0 12px;
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.param-panel:lang(en) .field:not(.field-block) .field-label {
+  width: 74px;
 }
 
 // 两列布局
@@ -2228,7 +2204,7 @@ const autoPhonetic = () => {
   .custom-font-label {
     flex-shrink: 0;
     width: 56px;
-    color: #909399;
+    color: #63718a;
     text-align: right;
   }
 
@@ -2291,41 +2267,105 @@ const autoPhonetic = () => {
   &.align-right::before { width: 6px; left: auto; }
 }
 
-// 图片上传区
-.image-upload {
-  .image-preview {
+.drop-overlay {
+  position: fixed;
+  z-index: 3000;
+  inset: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  pointer-events: none;
+  background: #ecf5ffec;
+  border: 2px dashed var(--el-color-primary);
+  border-radius: 12px;
+  color: var(--el-color-primary-dark-2);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.attribute-options {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 2px;
+
+  label {
     position: relative;
-    margin-bottom: 8px;
+    display: grid;
+    place-items: center;
+    padding: 3px;
+    height: 34px;
+    border: 1px solid transparent;
     border-radius: 6px;
-    overflow: hidden;
-    border: 1px solid #e4e7ed;
-    max-height: 120px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #f5f7fa;
+    color: #687991;
+    cursor: pointer;
 
-    .preview-img {
-      max-width: 100%;
-      max-height: 120px;
-      object-fit: contain;
+    &.selected, &:hover {
+      border-color: var(--el-color-primary);
+      background: var(--el-color-primary-light-9);
+      color: var(--el-color-primary-dark-2);
     }
-
-    .remove-btn {
-      position: absolute;
-      top: 4px;
-      right: 4px;
-    }
+    &:focus-within { outline: 2px solid var(--el-color-primary); }
   }
+  input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  img { width: 100%; max-width: 26px; }
+}
 
-  .image-actions {
+.scale-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  .el-input-number { flex: 1; min-width: 0; }
+  .el-button { padding: 8px; }
+  :deep(.el-input__wrapper) { padding-inline: 6px 36px; }
+}
+
+.field.pendulum-zoom {
+  gap: 12px;
+  .el-button { flex: none; min-width: 28px; }
+}
+
+.search-matches {
+  margin-bottom: 14px;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 8px;
+  overflow: hidden;
+  font-size: 13px;
+
+  .matches-header, .matches-list button {
     display: flex;
-    gap: 6px;
+    width: 100%;
+    justify-content: space-between;
     align-items: center;
+    gap: 8px;
+    padding-left: 12px;
+    color: #425675;
+    background: #f5f8fc;
+  }
+  .matches-list {
+    max-height: 190px;
+    overflow: auto;
+  }
+  .matches-list button {
+    cursor: pointer;
+    border: none;
+    border-top: 1px solid var(--el-border-color-lighter);
+    text-align: left;
+    padding: 10px 12px;
+    background: white;
+
+    &:hover, &:focus-visible { background: var(--el-color-primary-light-9); }
+    span { color: #63718a; font-variant-numeric: tabular-nums; }
   }
 }
 
-// 连接箭头网格（3x3，与参考站一致）
+// 连接箭头网格
 .arrow-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -2340,7 +2380,7 @@ const autoPhonetic = () => {
     border-radius: 6px;
     cursor: pointer;
     transition: color 0.2s, background-color 0.2s, border-color 0.2s;
-    color: #909399;
+    color: #63718a;
     background: #f5f7fa;
 
     &:hover {
@@ -2374,7 +2414,7 @@ const autoPhonetic = () => {
   summary {
     cursor: pointer;
     font-size: 12px;
-    color: #909399;
+    color: #63718a;
     padding: 4px 0;
     user-select: none;
 
@@ -2385,21 +2425,26 @@ const autoPhonetic = () => {
 }
 
 // 滚动条美化
-.form-scroll::-webkit-scrollbar,
 .card-canvas::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
-.form-scroll::-webkit-scrollbar-thumb,
 .card-canvas::-webkit-scrollbar-thumb {
   background: #dcdfe6;
   border-radius: 3px;
 }
 
-.form-scroll::-webkit-scrollbar-thumb:hover,
 .card-canvas::-webkit-scrollbar-thumb:hover {
   background: #c0c4cc;
+}
+
+@media (max-width: 1050px) {
+  .action-toolbar {
+    justify-content: center;
+
+    .toolbar-spacer { display: none; }
+  }
 }
 
 @media (max-width: 900px) {
@@ -2415,46 +2460,71 @@ const autoPhonetic = () => {
   }
 
   .card-preview {
-    width: 100%;
-    min-width: 0;
     flex: none;
-    overflow: visible;
+  }
 
-    .card-canvas {
-      max-height: 60vh;
-      padding: 16px;
-    }
-
-    .preview-toolbar {
-      flex-wrap: wrap;
-      row-gap: 8px;
-
-      .toolbar-spacer {
-        display: none;
-      }
-    }
+  .card-canvas {
+    flex: none;
+    height: clamp(280px, 54svh, 680px);
+    padding: 16px;
   }
 
   .param-panel {
     width: 100%;
     border-left: 0;
-    border-top: 1px solid #e4e7ed;
+    border-top: 1px solid var(--el-border-color);
     overflow: visible;
   }
 
-  .form-scroll {
-    overflow: visible;
-  }
 }
 
 @media (max-width: 640px) {
-  .preview-toolbar {
-    justify-content: center;
+  .preview-toolbar,
+  .action-toolbar {
+    padding: 10px;
+    gap: 6px;
+
+    .el-button {
+      padding: 6px 8px;
+      font-size: 12px;
+    }
   }
 
-  .param-header-row {
-    flex-wrap: wrap;
-    gap: 8px;
+  .action-toolbar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    .el-button {
+      height: auto;
+      min-height: 32px;
+      white-space: normal;
+    }
+  }
+
+  .param-header { padding: 10px 12px; }
+  .card-type-item { min-width: 0; }
+
+  .preview-toolbar {
+    justify-content: space-between;
+    .toolbar-spacer { display: none; }
+    .export-controls {
+      display: grid;
+      grid-template-columns: 70px auto;
+      row-gap: 3px;
+    }
+    .png-size {
+      grid-area: 2 / 1 / 3 / -1;
+      justify-self: end;
+      font-size: 11px;
+    }
+  }
+  .field .color-row { flex-wrap: wrap; }
+}
+
+@media (max-width: 355px) {
+  .preview-toolbar {
+    justify-content: center;
+    .png-size { justify-self: center; }
   }
 }
 
