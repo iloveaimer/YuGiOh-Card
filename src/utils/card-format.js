@@ -73,3 +73,30 @@ export const normalizeForeignCard = source => {
   }
   return result;
 };
+
+// 单卡导入、批量导出和 JSON 编辑器使用同一套缺省值。先校验，再更新界面。
+export function readCardData(raw, defaults) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || Object.hasOwn(raw, '__proto__')) {
+    throw new TypeError('Expected a card object');
+  }
+  const data = { ...defaults, ...(isForeignCard(raw) ? normalizeForeignCard(raw) : raw) };
+  if (data.password != null) data.password = String(data.password);
+  for (const field of ['nameZoom', 'typeZoom']) {
+    if (field in data && (!Number.isFinite(data[field]) || data[field] < 0.75 || data[field] > 1.25)) {
+      throw new TypeError(`Invalid ${field}`);
+    }
+  }
+  const { pendulumScaleRight, pendulumDescriptionZoom } = data;
+  if (pendulumScaleRight != null && (!Number.isInteger(pendulumScaleRight) || pendulumScaleRight < 0 || pendulumScaleRight > 13)) {
+    throw new TypeError('Invalid pendulumScaleRight');
+  }
+  if (pendulumDescriptionZoom != null && (!Number.isFinite(pendulumDescriptionZoom) || pendulumDescriptionZoom < 0.5 || pendulumDescriptionZoom > 1.5)) {
+    throw new TypeError('Invalid pendulumDescriptionZoom');
+  }
+  if ((data.name != null && typeof data.name !== 'string') ||
+      ('descriptionZoom' in data && !Number.isFinite(data.descriptionZoom)) ||
+      ('arrowList' in data && !Array.isArray(data.arrowList))) {
+    throw new TypeError('Invalid card fields');
+  }
+  return data;
+}

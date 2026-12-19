@@ -35,3 +35,7 @@ test('非法输入不产生 NaN', () => {
   assert.ok(Number.isFinite(result.ratio));
   assert.ok(result.ratio >= 1);
 });
+
+test('0.5 倍导出实际尺寸保持半幅', () => {
+  assert.deepEqual(clampExportRatio(1394, 2031, 0.5, 1), { ratio: 0.5, downscaled: false });
+});

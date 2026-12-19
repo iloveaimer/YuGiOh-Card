@@ -18,7 +18,8 @@ export const MAX_EXPORT_AREA = 64 * 1024 * 1024;
 export const clampExportRatio = (baseWidth, baseHeight, scale, pixelRatio) => {
   const width = Math.max(1, baseWidth || 0);
   const height = Math.max(1, baseHeight || 0);
-  const requested = Math.max(1, scale || 0) * Math.max(1, pixelRatio || 0);
+  const requested = (Number.isFinite(scale) && scale > 0 ? scale : 1) *
+    (Number.isFinite(pixelRatio) && pixelRatio > 0 ? pixelRatio : 1);
   const limited = Math.min(
     requested,
     MAX_EXPORT_SIDE / Math.max(width, height),
@@ -26,6 +27,6 @@ export const clampExportRatio = (baseWidth, baseHeight, scale, pixelRatio) => {
   );
   return {
     ratio: limited,
-    downscaled: limited < requested - 0.001,
+    downscaled: limited < requested,
   };
 };
