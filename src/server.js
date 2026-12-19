@@ -1,56 +1,34 @@
-import http from 'http';
-import path from 'path';
-import { YugiohCard } from 'yugioh-card';
+import http from 'node:http';
+import path from 'node:path';
 import skia from 'skia-canvas';
-import yugiohDemo from '@/assets/demo/yugioh-demo';
+import { YugiohCard } from 'yugioh-card';
+import yugiohDemo from './assets/demo/yugioh-demo.js';
+import { createCardHandler } from './server/card-handler.js';
 
 const PORT = 3000;
-const RENDER_TIMEOUT = 10000;
 
-// 卡片实例持有画布与字体注册，创建成本高；进程内复用一份，按请求串行导出，
-// 避免并发导出同一张画布。
-const card = new YugiohCard({
-  data: yugiohDemo,
-  resourcePath: path.resolve('./src/assets/yugioh-card'),
-  skia,
-});
-
-let renderQueue = Promise.resolve();
-
-const withTimeout = (promise, ms) => {
-  let timer = null;
-  const timeout = new Promise((resolve, reject) => {
-    timer = setTimeout(() => reject(new Error(`渲染超时（${ms}ms）`)), ms);
+async function renderDemo(signal) {
+  // Vite 的图片 import 是浏览器 URL，Skia 需要本地文件路径。
+  const card = new YugiohCard({
+    data: { ...yugiohDemo, image: path.resolve('./src/assets/image/blue-eyes.jpg') },
+    resourcePath: path.resolve('./src/assets/yugioh-card'),
+    skia,
   });
-  return Promise.race([promise, timeout]).finally(() => {
-    if (timer) clearTimeout(timer);
-  });
-};
-
-const renderCard = () => {
-  const task = renderQueue.then(() => card.leafer.export('png', {
-    screenshot: true,
-  }));
-  // 队列只用于串行化，前一次失败不能阻断后续请求
-  renderQueue = task.catch(() => {});
-  return withTimeout(task, RENDER_TIMEOUT);
-};
-
-const requestHandler = (req, res) => {
-  renderCard().then(result => {
-    res.writeHead(200, { 'Content-Type': 'text/html' });
-    res.write(`<img src="${result.data}" />`);
-    res.end();
-  }).catch(err => {
-    // export 的 Promise 拒绝必须兜住：否则请求悬挂、客户端一直等不到响应
-    console.error('[server] 卡片渲染失败:', err);
-    res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('card render failed');
-  });
-};
+  try {
+    // 直接编码已绘制的画布，避免重复分配导出画布和生成 base64。
+    await new Promise(resolve => {
+      signal.addEventListener('abort', resolve, { once: true });
+      card.leafer.waitViewCompleted(resolve);
+    });
+    signal.throwIfAborted();
+    return await card.leafer.canvas.view.toBuffer('png');
+  } finally {
+    card.leafer.destroy();
+  }
+}
 
 const startServer = () => {
-  const server = http.createServer(requestHandler);
+  const server = http.createServer(createCardHandler(renderDemo));
   // 端口占用等异常必须显式监听，否则未捕获的 error 事件会直接终止进程
   server.on('error', err => {
     console.error('[server] 服务异常:', err);
@@ -61,13 +39,13 @@ const startServer = () => {
   return server;
 };
 
-const previousServer = global.__server__;
+const previousServer = globalThis.__server__;
 if (previousServer) {
   // close 是异步的，必须等旧实例释放端口后再监听；closeAllConnections 避免 keep-alive 连接拖住 close
   previousServer.close(() => {
-    global.__server__ = startServer();
+    globalThis.__server__ = startServer();
   });
   previousServer.closeAllConnections?.();
 } else {
-  global.__server__ = startServer();
+  globalThis.__server__ = startServer();
 }
