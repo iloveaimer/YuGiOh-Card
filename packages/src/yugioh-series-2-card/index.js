@@ -2,9 +2,6 @@ import { Group, Image, Rect } from 'leafer-unified';
 import { Card } from '../card/index.js';
 import { CompressText } from '../compress-text/index.js';
 import { collectFontFamilies, mergeFontStyle } from '../utils/index.js';
-import jpStyle from './style/jp-style.js';
-import custom1Style from './style/custom1-style.js';
-import custom2Style from './style/custom2-style.js';
 import lsStyle from '../yugioh-card/style/ls-style.js';
 import lsfStyle from '../yugioh-card/style/lsf-style.js';
 import hklsw7Style from '../yugioh-card/style/hklsw7-style.js';
@@ -15,6 +12,9 @@ import hktfw5Style from '../yugioh-card/style/hktfw5-style.js';
 import dfgls4Style from '../yugioh-card/style/dfgls4-style.js';
 import dfgls5Style from '../yugioh-card/style/dfgls5-style.js';
 import rodinStyle from '../yugioh-card/style/rodin-style.js';
+import jpStyle from './style/jp-style.js';
+import custom1Style from './style/custom1-style.js';
+import custom2Style from './style/custom2-style.js';
 
 // 系列2 自带的字体样式：坐标已按系列2 模板调好，直接使用
 const NATIVE_STYLE_MAP = {
@@ -382,18 +382,6 @@ export class YugiohSeries2Card extends Card {
       around: { type: 'percent', x: 1, y: 0 },
       visible: this.data.copyright,
       zIndex: 30,
-    });
-  }
-
-  drawLaser() {
-    const laserUrl = this.laserUrl;
-    this.leaf('laserLeaf', Image).set({
-      url: laserUrl,
-      x: this.cardWidth - 118,
-      y: this.cardHeight - 118,
-      around: { type: 'percent', x: 1, y: 1 },
-      visible: this.data.laser,
-      zIndex: 120,
     });
   }
 

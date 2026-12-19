@@ -1,12 +1,12 @@
 import { Group, Image, Rect, Text } from 'leafer-unified';
 import { Card } from '../card/index.js';
 import { CompressText } from '../compress-text/index.js';
-import { collectFontFamilies, numberToFull } from '../utils/index.js';
+import { collectFontFamilies, formatAstralText, numberToFull } from '../utils/index.js';
 import scStyle from './style/sc-style.js';
 import tcStyle from './style/tc-style.js';
 import jpStyle from './style/jp-style.js';
 import krStyle from './style/kr-style.js';
-import enStyle from './style/en-style.js';
+import { englishStyle } from './style/en-style.js';
 import astralStyle from './style/astral-style.js';
 import custom1Style from './style/custom1-style.js';
 import custom2Style from './style/custom2-style.js';
@@ -88,6 +88,8 @@ export class YugiohCard extends Card {
     name: '',
     color: '',
     align: 'left',
+    nameZoom: 1,
+    typeZoom: 1,
     gradient: false,
     gradientColor1: '#999999',
     gradientColor2: '#ffffff',
@@ -100,7 +102,9 @@ export class YugiohCard extends Card {
     level: 0,
     rank: 0,
     pendulumScale: 0,
+    pendulumScaleRight: /** @type {number | null} */ (null),
     pendulumDescription: '',
+    pendulumDescriptionZoom: /** @type {number | null} */ (null),
     monsterType: '',
     atkBar: true,
     atk: 0,
@@ -147,11 +151,15 @@ export class YugiohCard extends Card {
     this.listenImageStatus(leaf);
   }
 
+  displayText(value, style) {
+    return style.fontFamily === 'ygo-astral' ? formatAstralText(value) : value;
+  }
+
   drawName() {
     const { name } = this.style;
 
     this.leaf('nameLeaf', CompressText).set({
-      text: this.data.name,
+      text: this.displayText(this.data.name, name),
       fontFamily: name.fontFamily,
       fontSize: name.fontSize,
       letterSpacing: name.letterSpacing || 0,
@@ -164,8 +172,9 @@ export class YugiohCard extends Card {
       rtFontSize: name.rtFontSize,
       rtTop: name.rtTop,
       rtColor: this.autoNameColor,
-      // 长卡名自动缩小字号（英文卡名普遍较长，避免横向压扁变形）
-      autoSmallSize: true,
+      // 英文卡名单行横向压缩，保持字高，避免切换小字号后换成两行。
+      firstLineCompress: this.data.language === 'en',
+      autoSmallSize: this.data.language !== 'en',
       smallFontSize: Math.round(name.fontSize * 0.72),
       width: this.showAttribute ? 1033 : 1161,
       height: 200,
@@ -323,32 +332,20 @@ export class YugiohCard extends Card {
       group.add(new Text());
     });
 
-    const leftPendulum = pendulumLeaf.children[0];
-    const rightPendulum = pendulumLeaf.children[1];
-
-    let left = this.data.language === 'astral' ? 144 : 145;
-    leftPendulum.set({
-      text: this.data.pendulumScale,
+    const { language, pendulumScale, pendulumScaleRight } = this.data;
+    const astral = language === 'astral';
+    const setScale = (leaf, value, x) => leaf.set({
+      text: astral ? numberToFull(value) : value,
       fontFamily: this.atkDefFontFamily,
-      fontSize: this.data.language === 'astral' ? 84 : 98,
+      fontSize: astral ? 84 : 98,
       fill: 'black',
-      letterSpacing: this.data.language === 'astral' ? 0 : -10,
-      x: left,
-      y: this.data.language === 'astral' ? 1389 : 1370,
+      letterSpacing: astral ? 0 : -10,
+      x,
+      y: astral ? 1389 : 1370,
       around: { type: 'percent', x: 0.5, y: 0 },
     });
-
-    left = this.data.language === 'astral' ? 1250 : 1249;
-    rightPendulum.set({
-      text: this.data.pendulumScale,
-      fontFamily: this.atkDefFontFamily,
-      fontSize: this.data.language === 'astral' ? 84 : 98,
-      fill: 'black',
-      letterSpacing: this.data.language === 'astral' ? 0 : -10,
-      x: left,
-      y: this.data.language === 'astral' ? 1389 : 1370,
-      around: { type: 'percent', x: 0.5, y: 0 },
-    });
+    setScale(pendulumLeaf.children[0], pendulumScale, astral ? 144 : 145);
+    setScale(pendulumLeaf.children[1], pendulumScaleRight ?? pendulumScale, astral ? 1250 : 1249);
 
     pendulumLeaf.set({
       visible: this.data.type === 'pendulum',
@@ -360,10 +357,10 @@ export class YugiohCard extends Card {
     const { pendulumDescription } = this.style;
 
     this.leaf('pendulumDescriptionLeaf', CompressText).set({
-      text: this.data.pendulumDescription,
+      text: this.displayText(this.data.pendulumDescription, pendulumDescription),
       fontFamily: pendulumDescription.fontFamily,
       fontSize: pendulumDescription.fontSize,
-      fontScale: this.data.descriptionZoom,
+      fontScale: this.data.pendulumDescriptionZoom ?? this.data.descriptionZoom,
       strokeWidth: this.data.descriptionWeight,
       lineHeight: pendulumDescription.lineHeight,
       letterSpacing: pendulumDescription.letterSpacing || 0,
@@ -451,7 +448,8 @@ export class YugiohCard extends Card {
     const rightBracket = ['en', 'kr'].includes(this.data.language) ? ']' : '】';
 
     this.leaf('effectLeaf', CompressText).set({
-      text: leftBracket + this.data.monsterType + rightBracket,
+      text: leftBracket + this.displayText(this.data.monsterType, effect) + rightBracket,
+      firstLineCompress: ['en', 'astral'].includes(this.data.language),
       fontFamily: effect.fontFamily,
       fontSize: effect.fontSize,
       strokeWidth: this.data.descriptionWeight,
@@ -495,7 +493,7 @@ export class YugiohCard extends Card {
     }
 
     this.leaf('descriptionLeaf', CompressText).set({
-      text: this.data.description,
+      text: this.displayText(this.data.description, description),
       fontFamily,
       fontSize: description.fontSize,
       fontScale: this.data.descriptionZoom,
@@ -544,9 +542,12 @@ export class YugiohCard extends Card {
     } else if (this.data.atk === -2) {
       atkText = '∞';
     }
+    // 星光体攻守标签各自仅留四个全角数字的空间，五位数和长数值按宽度压缩。
+    const statScale = text => this.data.language === 'astral' ? Math.min(1, 4 / (text.length || 1)) : 1;
     const atkLeft = this.data.language === 'astral' ? 898 : 999;
     atk.set({
       text: atkText,
+      scaleX: statScale(atkText),
       fontFamily: this.atkDefFontFamily,
       fontSize: this.data.language === 'astral' ? 49 : 62,
       fill: 'black',
@@ -568,6 +569,7 @@ export class YugiohCard extends Card {
     const defLeft = this.data.language === 'astral' ? 1279 : 1282;
     def.set({
       text: defText,
+      scaleX: statScale(defText),
       fontFamily: this.atkDefFontFamily,
       fontSize: this.data.language === 'astral' ? 49 : 62,
       fill: 'black',
@@ -622,18 +624,6 @@ export class YugiohCard extends Card {
       around: { type: 'percent', x: 1, y: 0 },
       visible: this.data.copyright,
       zIndex: 30,
-    });
-  }
-
-  drawLaser() {
-    const laserUrl = this.laserUrl;
-    this.leaf('laserLeaf', Image).set({
-      url: laserUrl,
-      x: this.cardWidth - 119,
-      y: this.cardHeight - 120,
-      around: { type: 'percent', x: 1, y: 1 },
-      visible: this.data.laser,
-      zIndex: 120,
     });
   }
 
@@ -721,7 +711,7 @@ export class YugiohCard extends Card {
       } else if (lang === 'kr') {
         style = krStyle;
       } else if (lang === 'en') {
-        style = enStyle;
+        style = englishStyle(this.data);
       } else if (lang === 'astral') {
         style = astralStyle;
       } else {

@@ -364,17 +364,6 @@ export class RushDuelCard extends Card {
     });
   }
 
-  drawLaser() {
-    const laserUrl = this.laserUrl;
-    this.leaf('laserLeaf', Image).set({
-      url: laserUrl,
-      x: 1276,
-      y: 1913,
-      visible: this.data.laser,
-      zIndex: 120,
-    });
-  }
-
   drawRare() {
     const rareUrl = this.data.rare ? `${this.baseImage}/rare-${this.data.rare}.png` : '';
     this.leaf('rareLeaf', Image).set({

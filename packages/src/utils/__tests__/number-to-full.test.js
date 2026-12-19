@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { numberToFull } from '../index.js';
+import { formatAstralText, numberToFull } from '../index.js';
 
 // 回归：Astral 模式下 atk/def/连接箭头数量是 number 类型，
 // 旧实现直接调用 value.replace 会抛 TypeError 导致整条数值栏渲染失败。
@@ -25,4 +25,7 @@ test('numberToFull 对空值返回空字符串', () => {
 test('numberToFull 不转换非数字符号', () => {
   assert.equal(numberToFull('?'), '?');
   assert.equal(numberToFull('∞'), '∞');
+});
+test('星光体只转换注音、数字和分隔符，保留加粗标记', () => {
+  assert.equal(formatAstralText('<b>[効果(こうか)]1/2</b>'), '<b>こうか１／２</b>');
 });

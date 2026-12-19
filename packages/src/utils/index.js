@@ -158,6 +158,11 @@ export const numberToFull = value => {
   return String(value).replace(/\d/g, d => String.fromCharCode(d.charCodeAt(0) + 0xFEE0));
 };
 
+// 星光体字体使用假名和全角数字。渲染时取注音读法，保留表单中的原始文本。
+export const formatAstralText = value => numberToFull(value)
+  .replace(/\[[^\[\]\n]+?\(([^()\]\n]+)\)\]/g, '$1')
+  .replace(/<\/b>|\//g, token => token === '/' ? '／' : token);
+
 // 继承css样式
 export const inheritProp = (obj, parentObj = {}) => {
   const inheritPropList = ['fontFamily', 'fontSize', 'fontStyle', 'fontWeight', 'lineHeight', 'letterSpacing', 'wordSpacing'];

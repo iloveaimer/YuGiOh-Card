@@ -212,6 +212,18 @@ export class Card {
     return this.data.laser ? `${this.baseImage}/${this.data.laser}.png` : '';
   }
 
+  // 三套模板的防伪标均为 72×72，按右下角向内留 46px 的位置放置。
+  // x、y 是图片左上角，不能再用 around 把整张图向左上平移一次。
+  drawLaser() {
+    this.leaf('laserLeaf', Image).set({
+      url: this.laserUrl,
+      x: this.cardWidth - 118,
+      y: this.cardHeight - 118,
+      visible: !!this.data.laser,
+      zIndex: 120,
+    });
+  }
+
   updateScale() {
     const pixelRatio = isBrowser ? devicePixelRatio : 1;
     // scale 缺省时兜底为 1：undefined 参与运算会让画布尺寸变成 NaN
