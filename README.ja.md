@@ -26,13 +26,15 @@
 
 | 機能 | 説明 |
 | ---- | ---- |
-| 🔍 **OCGカード検索** | パスワード・カード名で検索、全フィールド自動入力 |
+| 🔍 **OCGカード検索** | パスワードまたはカード名で検索し、複数の候補から訳名とパスワードで選択できます。 |
+| 🗂️ **編集項目** | 基本・画像・テキスト・装飾に直接移動できます。テンプレートごとに編集中の内容を保持します。再読み込み前にJSONを保存してください。 |
 | 🎲 **ランダムカード** | 全カードデータベースからランダムに実在カードを取得 |
 | 🌐 **多言語カード名** | YGOPro / 公式簡体字 / Master Duel / NWBBS / CNOCG |
-| 🖼️ **高画質カード画像** | 1200×1200 WebP アートワーク |
+| 🖼️ **画像調整** | 画像をドロップするか入力欄の外で貼り付け、枠に合わせて移動・拡大・切り抜きができます。JSONには適用後の画像のみを保存します。 |
+| ✍️ **効果テキスト** | カーソル位置に①や●を挿入し、選択範囲を「」で囲めます。左右のPスケールとP効果の文字サイズも個別に設定できます。 |
 | 🎨 **フルカスタマイズ** | カード名の色/グラデーション、種別/属性/レベル/攻守、リンクマーカー、ホログラム、レアリティ |
 | 🖋️ **マルチフォント** | 簡体字/繁体字/日本語/英語 20以上内蔵フォント + カスタムフォントインポート（woff2/ttf/otf） |
-| 📦 **ワンクリック出力** | JSONインポート/エクスポート、高解像度PNG（最大5倍） |
+| 📦 **出力** | JSONの入出力と Ctrl / ⌘ + S でのPNG出力に対応。倍率は0.5～5倍で、キャンバスの上限を考慮した出力サイズを表示します。 |
 | 🖥️ **デスクトップアプリ** | Windows EXE、スタンドアロン動作 |
 
 > **カードデータソース**
@@ -56,6 +58,7 @@
 - [LeaferJS](https://www.leaferjs.com/) - 強力なグラフィックレンダリング
 - [白羽幸鳥](https://tieba.baidu.com/home/main?id=tb.1.d6c63ffd.3YV5T6Q9Z7uIeVVhPlo8hg%3Ft%3D1654573649) - 高画質カードテンプレート
 - [kooriookami/yugioh-card](https://github.com/kooriookami/yugioh-card) - 本プロジェクトのベース
+- [遊戲王卡製造機](https://github.com/linziyou0601/yugioh-card-maker)、[YGO Carder](https://github.com/lauqerm/ygocarder) の編集操作を参考にしました。
 
 ## 🚩 オンラインデモ
 
@@ -91,35 +94,42 @@ const card = new YugiohCard({
 // エクスポート: card.leafer.export('xxx.png', { screenshot: true, pixelRatio: devicePixelRatio, scale: 3 });
 ```
 
-````
-
 ### Node.js
 
 Node.js 22以上が必要です。
 
 `pnpm add skia-canvas@2`
 
+リポジトリのルートで `pnpm dev:node` を実行すると、[プレビュー](http://localhost:3000/) と [PNG 画像](http://localhost:3000/card.png) を開けます。生成した画像はメモリに保持され、`HEAD` と `ETag` による条件付きリクエストに対応しています。
+
 ```js
-import http from 'http';
-import path from 'path';
+import http from 'node:http';
+import path from 'node:path';
 import skia from 'skia-canvas';
 import { YugiohCard } from 'yugioh-card';
 
-http.createServer((req, res) => {
-  const card = new YugiohCard({
-    data: { /* パラメータはData属性を参照 */ },
-    resourcePath: path.resolve('./src/assets/yugioh-card'),
-    skia: skia,
-  });
-  card.leafer.export('png', { screenshot: true }).then(result => {
-    res.writeHead(200, { 'Content-Type': 'text/html' });
-    res.write(`<img src="${result.data}" />`);
-    res.end();
-  });
-}).listen(3000, () => {
-  console.log('server is running at http://localhost:3000');
+const card = new YugiohCard({
+  data: { /* パラメータは下記の Data 属性を参照 */ },
+  resourcePath: path.resolve('./src/assets/yugioh-card'),
+  skia,
 });
-````
+
+async function renderPng() {
+  try {
+    const { data, error } = await card.leafer.export('png', { screenshot: true, blob: true });
+    if (!data) throw error || new Error('PNG export failed');
+    return data;
+  } finally {
+    card.leafer.destroy();
+  }
+}
+
+const png = await renderPng();
+http.createServer((req, res) => {
+  res.writeHead(200, { 'Content-Type': 'image/png' });
+  res.end(png);
+}).listen(3000);
+```
 
 ## 🔎 サンプルコード
 
@@ -136,6 +146,8 @@ http.createServer((req, res) => {
 | name | カード名 | string | — | — | '' |
 | color | カード名の色 | string | — | — | '' |
 | align | カード名の位置 | enum | 'left' / 'center' / 'right' | 左揃え/中央/右揃え | 'left' |
+| nameZoom | カード名の文字倍率 | number | 0.75–1.25 | 英語のみ | 1 |
+| typeZoom | 種族・種別の文字倍率 | number | 0.75–1.25 | 英語のみ | 1 |
 | gradient | グラデーション | boolean | — | — | false |
 | gradientColor1 | グラデ色1 | string | — | — | '#999999' |
 | gradientColor2 | グラデ色2 | string | — | — | '#ffffff' |
@@ -144,11 +156,13 @@ http.createServer((req, res) => {
 | icon | 魔法・罠アイコン | enum | 'equip' / 'field' / 'quick-play' / 'ritual' / 'continuous' / 'counter' | 装備/フィールド/速攻/儀式/永続/カウンター | '' |
 | image | カード画像 | string | — | — | '' |
 | cardType | カードタイプ | enum | 'normal' / 'effect' / 'ritual' / 'fusion' / 'synchro' / 'xyz' / 'link' / 'token' | 通常/効果/儀式/融合/シンクロ/エクシーズ/リンク/トークン | 'normal' |
-| pendulumType | Pタイプ | enum | 'normal-pendulum' / 'effect-pendulum' / 'ritual-pendulum' / 'fusion-pendulum' / 'synchro-pendulum' / 'xyz-pendulum' / 'link-pendulum' | 通常P/効果P/儀式P/融合P/シンクロP/エクシーズP/リンクP | 'normal-pendulum' |
+| pendulumType | Pタイプ | enum | 'normal-pendulum' / 'effect-pendulum' / 'ritual-pendulum' / 'fusion-pendulum' / 'synchro-pendulum' / 'xyz-pendulum' | 通常P/効果P/儀式P/融合P/シンクロP/エクシーズP | 'normal-pendulum' |
 | level | レベル | number | — | — | 0 |
 | rank | ランク | number | — | — | 0 |
-| pendulumScale | Pスケール | number | — | — | 0 |
+| pendulumScale | 左のPスケール | number | 0–13 | 既定では左右に適用 | 0 |
+| pendulumScaleRight | 右のPスケール | number / null | 0–13 の整数 | 省略時または `null` の場合は `pendulumScale` に連動 | null |
 | pendulumDescription | P効果 | string | — | — | '' |
+| pendulumDescriptionZoom | P効果の文字倍率 | number / null | 0.5–1.5 | 省略時または `null` の場合は `descriptionZoom` に連動 | null |
 | monsterType | 種族 | string | — | — | '' |
 | atkBar | ATKバー | boolean | — | — | true |
 | atk | 攻撃力 | number | — | ?：-1、∞：-2 | 0 |
@@ -167,6 +181,8 @@ http.createServer((req, res) => {
 | twentieth | 周年 | string | '' / 'twentieth' | なし/20周年 | '' |
 | radius | 角丸 | boolean | — | — | true |
 | scale | 拡大率 | number | — | — | 1 |
+
+アストラル文字のフォントは主に仮名に対応しています。カード検索ではカード名の読み仮名を優先し、効果テキストは取得した原文を保持します。仮名で入力するか、`[効果(こうか)]` のように読みを指定してください。
 
 ### ラッシュデュエル
 
@@ -194,7 +210,7 @@ http.createServer((req, res) => {
 | password | パスワード | string | — | — | '' |
 | legend | レジェンド | boolean | — | — | false |
 | laser | ホログラム | enum | '' / 'laser1' / 'laser2' / 'laser3' / 'laser4' | スタイル1/2/3/4 | '' |
-| rare | レアリティ | enum | 'dt' / 'ur' / 'gr' / 'hr' / 'mr' / 'kc' / 'cr' / 'esr' / 'ser' / 'gser' / 'pser' | DT/UR/GR/HR/MR/KC/CR/ESR/SER/GSER/PSER | '' |
+| rare | レアリティ | enum | 'sr' / 'rr' / 'pser' | SR / RR / PSER | '' |
 | radius | 角丸 | boolean | — | — | true |
 | scale | 拡大率 | number | — | — | 1 |
 

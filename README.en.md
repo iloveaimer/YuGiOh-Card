@@ -26,13 +26,15 @@
 
 | Feature                   | Description                                                                            |
 | ------------------------- | -------------------------------------------------------------------------------------- |
-| 🔍 **OCG Card Search**    | Search by password or name, auto-fill all fields                                       |
+| 🔍 **OCG card search** | Search by passcode or name. Choose among matches by translated name and passcode. |
+| 🗂️ **Editor sections** | Jump to Basics, Artwork, Text or Finish. Each template keeps a draft until the page reloads. Export JSON to keep your work. |
 | 🎲 **Random Card**        | Pick a random card from the full OCG database                                          |
 | 🌐 **Multi-Locale Names** | YGOPro / Simplified Chinese / Master Duel / NWBBS / CNOCG                              |
-| 🖼️ **HD Artwork**         | 1200×1200 WebP art                                                                     |
+| 🖼️ **Artwork** | Drop a file or paste an image outside text fields. Pan and zoom to crop to the frame. JSON stores only the applied image. |
+| ✍️ **Card text** | Insert ① or ● at the cursor, wrap a selection in brackets, and adjust the right Pendulum scale and effect text size independently. |
 | 🎨 **Full Customization** | Card name color/gradient, type/attribute/level/ATK-DEF, link arrows, laser marks, rarities |
 | 🖋️ **Multi-Font**          | 20+ built-in fonts (SC/TC/JP/EN) + custom font import (woff2/ttf/otf)                  |
-| 📦 **One-Click Export**   | JSON import/export, high-res PNG (up to 5x)                                            |
+| 📦 **Export** | Import or export JSON. Press Ctrl / ⌘ + S for PNG. Select 0.5× to 5× and check the displayed pixel dimensions for canvas limits. |
 | 🖥️ **Desktop App**        | Windows EXE, standalone, no browser needed                                             |
 
 > **Data Sources**
@@ -56,6 +58,7 @@ Currently there are 5 types of cards: 🚀🚀🚀🚀🚀
 - [LeaferJS](https://www.leaferjs.com/) for the powerful graphics rendering capabilities
 - [白羽幸鳥](https://tieba.baidu.com/home/main?id=tb.1.d6c63ffd.3YV5T6Q9Z7uIeVVhPlo8hg%3Ft%3D1654573649) for providing high-resolution card templates
 - [kooriookami/yugioh-card](https://github.com/kooriookami/yugioh-card) this project is forked and built upon their work
+- Editor interactions also draw on [遊戲王卡製造機](https://github.com/linziyou0601/yugioh-card-maker) / [YGO Carder](https://github.com/lauqerm/ygocarder)
 
 ## 🚩 Online Demo
 
@@ -112,30 +115,35 @@ Before running the Node.js example, make sure your local Node.js version is 22 o
 
 `pnpm add skia-canvas@2`
 
+Run `pnpm dev:node` in the repository root to open the [demo](http://localhost:3000/) or fetch the [PNG](http://localhost:3000/card.png). The server caches the rendered demo in memory and supports `HEAD` and conditional requests with `ETag`.
+
 ```js
-import http from 'http';
-import path from 'path';
+import http from 'node:http';
+import path from 'node:path';
 import skia from 'skia-canvas';
 import { YugiohCard } from 'yugioh-card';
 
-http
-  .createServer((req, res) => {
-    const card = new YugiohCard({
-      data: {
-        /* see Data Properties below */
-      },
-      resourcePath: path.resolve('./src/assets/yugioh-card'),
-      skia: skia,
-    });
-    card.leafer.export('png', { screenshot: true }).then((result) => {
-      res.writeHead(200, { 'Content-Type': 'text/html' });
-      res.write(`<img src="${result.data}" />`);
-      res.end();
-    });
-  })
-  .listen(3000, () => {
-    console.log('server is running at http://localhost:3000');
-  });
+const card = new YugiohCard({
+  data: { /* See Data Properties below */ },
+  resourcePath: path.resolve('./src/assets/yugioh-card'),
+  skia,
+});
+
+async function renderPng() {
+  try {
+    const { data, error } = await card.leafer.export('png', { screenshot: true, blob: true });
+    if (!data) throw error || new Error('PNG export failed');
+    return data;
+  } finally {
+    card.leafer.destroy();
+  }
+}
+
+const png = await renderPng();
+http.createServer((req, res) => {
+  res.writeHead(200, { 'Content-Type': 'image/png' });
+  res.end(png);
+}).listen(3000);
 ```
 
 ## 🔎 Example Code
@@ -153,6 +161,8 @@ http
 |        name         |         Card Name         | string  |                                                                   —                                                                   |                                        —                                        |        ''         |
 |        color        |      Card Name Color      | string  |                                                                   —                                                                   |                                        —                                        |        ''         |
 |        align        |    Card Name Alignment    |  enum   |                                                      'left' / 'center' / 'right'                                                      |                              Left / Center / Right                              |      'left'       |
+| nameZoom | Card name scale | number | 0.75–1.25 | English only | 1 |
+| typeZoom | Monster or Spell/Trap type scale | number | 0.75–1.25 | English only | 1 |
 |      gradient       | Whether Name Has Gradient | boolean |                                                                   —                                                                   |                                        —                                        |       false       |
 |   gradientColor1    |     Gradient Color 1      | string  |                                                                   —                                                                   |                                        —                                        |     '#999999'     |
 |   gradientColor2    |     Gradient Color 2      | string  |                                                                   —                                                                   |                                        —                                        |     '#ffffff'     |
@@ -161,11 +171,13 @@ http
 |        icon         |      Spell/Trap Icon      |  enum   |                                'equip' / 'field' / 'quick-play' / 'ritual' / 'continuous' / 'counter'                                 |           Equip / Field / Quick-Play / Ritual / Continuous / Counter            |        ''         |
 |        image        |       Center Image        | string  |                                                                   —                                                                   |                                        —                                        |        ''         |
 |      cardType       |         Card Type         |  enum   |                           'normal' / 'effect' / 'ritual' / 'fusion' / 'synchro' / 'xyz' / 'link' / 'token'                            |        Normal / Effect / Ritual / Fusion / Synchro / XYZ / Link / Token         |     'normal'      |
-|    pendulumType     |       Pendulum Type       |  enum   | 'normal-pendulum' / 'effect-pendulum' / 'ritual-pendulum' / 'fusion-pendulum' / 'synchro-pendulum' / 'xyz-pendulum' / 'link-pendulum' |        Normal / Effect / Ritual / Fusion / Synchro / XYZ / Link Pendulum        | 'normal-pendulum' |
+|    pendulumType     |       Pendulum Type       |  enum   | 'normal-pendulum' / 'effect-pendulum' / 'ritual-pendulum' / 'fusion-pendulum' / 'synchro-pendulum' / 'xyz-pendulum' |        Normal / Effect / Ritual / Fusion / Synchro / XYZ Pendulum        | 'normal-pendulum' |
 |        level        |           Level           | number  |                                                                   —                                                                   |                                        —                                        |         0         |
 |        rank         |           Rank            | number  |                                                                   —                                                                   |                                        —                                        |         0         |
-|    pendulumScale    |      Pendulum Scale       | number  |                                                                   —                                                                   |                                        —                                        |         0         |
+| pendulumScale | Left Pendulum Scale | number | 0–13 | Sets both scales by default | 0 |
+| pendulumScaleRight | Right Pendulum Scale | number / null | Integer from 0 to 13 | Follows `pendulumScale` when omitted or `null` | null |
 | pendulumDescription |      Pendulum Effect      | string  |                                                                   —                                                                   |                                        —                                        |        ''         |
+| pendulumDescriptionZoom | Pendulum effect text scale | number / null | 0.5–1.5 | Follows `descriptionZoom` when omitted or `null` | null |
 |     monsterType     |       Monster Type        | string  |                                                                   —                                                                   |                                        —                                        |        ''         |
 |       atkBar        |     Show ATK/DEF Bar      | boolean |                                                                   —                                                                   |                                        —                                        |       true        |
 |         atk         |            ATK            | number  |                                                                   —                                                                   |                                  ?：-1, ∞：-2                                   |         0         |
@@ -184,6 +196,8 @@ http
 |      twentieth      |        Anniversary        | string  |                                                           '' / 'twentieth'                                                            |                                   None / 20th                                   |        ''         |
 |       radius        |      Rounded Corners      | boolean |                                                                   —                                                                   |                                        —                                        |       true        |
 |        scale        |        Card Scale         | number  |                                                                   —                                                                   |                                        —                                        |         1         |
+
+The Astral font mainly supports Japanese kana. Card lookup uses the name reading when available and keeps the original effect text. Enter kana directly or specify a reading with `[効果(こうか)]`.
 
 ### Rush Duel
 
@@ -211,7 +225,7 @@ http
 |     password      |    Card Password    | string  |                                        —                                         |                             —                              |    ''     |
 |      legend       |      Legendary      | boolean |                                        —                                         |                             —                              |   false   |
 |       laser       |     Laser Mark      |  enum   |                  '' / 'laser1' / 'laser2' / 'laser3' / 'laser4'                  |                    Style 1 / 2 / 3 / 4                     |    ''     |
-|       rare        |       Rarity        |  enum   | 'dt' / 'ur' / 'gr' / 'hr' / 'mr' / 'kc' / 'cr' / 'esr' / 'ser' / 'gser' / 'pser' | DT / UR / GR / HR / MR / KC / CR / ESR / SER / GSER / PSER |    ''     |
+|       rare        |       Rarity        |  enum   | 'sr' / 'rr' / 'pser' | SR / RR / PSER |    ''     |
 |      radius       |   Rounded Corners   | boolean |                                        —                                         |                             —                              |   true    |
 |       scale       |     Card Scale      | number  |                                        —                                         |                             —                              |     1     |
 

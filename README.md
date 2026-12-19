@@ -26,13 +26,15 @@
 
 | 功能                | 说明                                                        |
 | ------------------- | ----------------------------------------------------------- |
-| 🔍 **OCG 卡库检索** | 按卡密/卡名搜索，自动填充全部字段                           |
+| 🔍 **OCG 卡库检索** | 按卡密或卡名搜索，多条结果可按译名与卡密选择 |
+| 🗂️ **分区编辑**     | 快速跳到基础、卡图、文字或装饰。切换模板时分别保留本页草稿，刷新前请导出 JSON |
 | 🎲 **随机一卡**     | 全卡库随机抽取真实卡片                                      |
 | 🌐 **多译名**       | YGOPro / 简中官方 / Master Duel / NWBBS / CNOCG             |
-| 🖼️ **高清卡图**     | 1200×1200 WebP 艺术插画                                     |
+| 🖼️ **卡图调整**     | 拖入图片或在输入框外粘贴，按卡框比例平移、缩放和裁剪。JSON 只保存应用后的卡图 |
+| ✍️ **效果编辑**     | 在光标处插入 ①、● 等符号，选中文字可直接加「」。左右灵摆刻度与灵摆字号可单独调节 |
 | 🎨 **完整自定义**   | 卡名颜色/渐变、类型/属性/星级/攻防、连接箭头、防伪标、罕贵度 |
 | 🖋️ **多字体**       | 简中/繁中/日文/英文 20+ 内置字体 + 自定义导入（woff2/ttf/otf） |
-| 📦 **一键导出**     | JSON 导入/导出、高清 PNG（最高 5x）                         |
+| 📦 **导出**         | 导入或导出 JSON，按 Ctrl / ⌘ + S 导出 PNG。支持选择 0.5–5 倍，实际尺寸受画布上限限制 |
 | 🖥️ **桌面应用**     | Windows EXE，独立运行                                       |
 
 > **卡片数据来源**
@@ -56,6 +58,7 @@
 - [LeaferJS](https://www.leaferjs.com/) 提供的强大图形渲染功能
 - [白羽幸鳥](https://tieba.baidu.com/home/main?id=tb.1.d6c63ffd.3YV5T6Q9Z7uIeVVhPlo8hg%3Ft%3D1654573649) 提供的高清卡模
 - [kooriookami/yugioh-card](https://github.com/kooriookami/yugioh-card) 本项目基于该项目二创
+- 编辑器交互参考了 [遊戲王卡製造機](https://github.com/linziyou0601/yugioh-card-maker) / [YGO Carder](https://github.com/lauqerm/ygocarder)
 
 ## 🚩 在线演示
 
@@ -91,35 +94,42 @@ const card = new YugiohCard({
 // 导出：card.leafer.export('xxx.png', { screenshot: true, pixelRatio: devicePixelRatio, scale: 3 });
 ```
 
-````
-
 ### Node.js
 
 运行 Node.js 示例前，请先确保本地 Node.js 版本为 22 或更高。
 
 `pnpm add skia-canvas@2`
 
+在仓库根目录运行 `pnpm dev:node`，打开 [示例页面](http://localhost:3000/) 或直接读取 [PNG 图片](http://localhost:3000/card.png)。同一服务实例会复用已生成的示例图，支持 `HEAD` 和 `ETag` 条件请求。
+
 ```js
-import http from 'http';
-import path from 'path';
+import http from 'node:http';
+import path from 'node:path';
 import skia from 'skia-canvas';
 import { YugiohCard } from 'yugioh-card';
 
-http.createServer((req, res) => {
-  const card = new YugiohCard({
-    data: { /* 参数见下方 Data 属性 */ },
-    resourcePath: path.resolve('./src/assets/yugioh-card'),
-    skia: skia,
-  });
-  card.leafer.export('png', { screenshot: true }).then(result => {
-    res.writeHead(200, { 'Content-Type': 'text/html' });
-    res.write(`<img src="${result.data}" />`);
-    res.end();
-  });
-}).listen(3000, () => {
-  console.log('server is running at http://localhost:3000');
+const card = new YugiohCard({
+  data: { /* 参数见下方 Data 属性 */ },
+  resourcePath: path.resolve('./src/assets/yugioh-card'),
+  skia,
 });
-````
+
+async function renderPng() {
+  try {
+    const { data, error } = await card.leafer.export('png', { screenshot: true, blob: true });
+    if (!data) throw error || new Error('PNG export failed');
+    return data;
+  } finally {
+    card.leafer.destroy();
+  }
+}
+
+const png = await renderPng();
+http.createServer((req, res) => {
+  res.writeHead(200, { 'Content-Type': 'image/png' });
+  res.end(png);
+}).listen(3000);
+```
 
 ## 🔎 示例代码
 
@@ -136,6 +146,8 @@ http.createServer((req, res) => {
 |        name         |       卡名       | string  |                                                                   —                                                                   |                                     —                                      |        ''         |
 |        color        |     卡名颜色     | string  |                                                                   —                                                                   |                                     —                                      |        ''         |
 |        align        |     卡名对齐     |  enum   |                                                      'left' / 'center' / 'right'                                                      |                           左对齐 / 居中 / 右对齐                           |      'left'       |
+| nameZoom | 英文卡名字号 | number | 0.75–1.25 | 仅限英文 | 1 |
+| typeZoom | 英文类型字号 | number | 0.75–1.25 | 仅限英文 | 1 |
 |      gradient       |  卡名是否渐变色  | boolean |                                                                   —                                                                   |                                     —                                      |       false       |
 |   gradientColor1    |     渐变色 1     | string  |                                                                   —                                                                   |                                     —                                      |     '#999999'     |
 |   gradientColor2    |     渐变色 2     | string  |                                                                   —                                                                   |                                     —                                      |     '#ffffff'     |
@@ -144,11 +156,13 @@ http.createServer((req, res) => {
 |        icon         |     魔陷图标     |  enum   |                                'equip' / 'field' / 'quick-play' / 'ritual' / 'continuous' / 'counter'                                 |                  装备 / 场地 / 速攻 / 仪式 / 永续 / 反击                   |        ''         |
 |        image        |     中间卡图     | string  |                                                                   —                                                                   |                                     —                                      |        ''         |
 |      cardType       |     卡片类型     |  enum   |                           'normal' / 'effect' / 'ritual' / 'fusion' / 'synchro' / 'xyz' / 'link' / 'token'                            |          通常 / 效果 / 仪式 / 融合 / 同调 / 超量 / 连接 / 衍生物           |     'normal'      |
-|    pendulumType     |     灵摆类型     |  enum   | 'normal-pendulum' / 'effect-pendulum' / 'ritual-pendulum' / 'fusion-pendulum' / 'synchro-pendulum' / 'xyz-pendulum' / 'link-pendulum' | 通常灵摆 / 效果灵摆 / 仪式灵摆 / 融合灵摆 / 同调灵摆 / 超量灵摆 / 连接灵摆 | 'normal-pendulum' |
+|    pendulumType     |     灵摆类型     |  enum   | 'normal-pendulum' / 'effect-pendulum' / 'ritual-pendulum' / 'fusion-pendulum' / 'synchro-pendulum' / 'xyz-pendulum' | 通常灵摆 / 效果灵摆 / 仪式灵摆 / 融合灵摆 / 同调灵摆 / 超量灵摆 | 'normal-pendulum' |
 |        level        |       星级       | number  |                                                                   —                                                                   |                                     —                                      |         0         |
 |        rank         |       阶级       | number  |                                                                   —                                                                   |                                     —                                      |         0         |
-|    pendulumScale    |     灵摆刻度     | number  |                                                                   —                                                                   |                                     —                                      |         0         |
+| pendulumScale | 左灵摆刻度 | number | 0–13 | 默认同时控制右刻度 | 0 |
+| pendulumScaleRight | 右灵摆刻度 | number / null | 0–13 的整数 | 省略或设为 `null` 时跟随 `pendulumScale` | null |
 | pendulumDescription |     灵摆效果     | string  |                                                                   —                                                                   |                                     —                                      |        ''         |
+| pendulumDescriptionZoom | 灵摆效果字号倍率 | number / null | 0.5–1.5 | 省略或设为 `null` 时跟随 `descriptionZoom` | null |
 |     monsterType     |     怪兽类型     | string  |                                                                   —                                                                   |                                     —                                      |        ''         |
 |       atkBar        |      攻守条      | boolean |                                                                   —                                                                   |                                     —                                      |       true        |
 |         atk         |      攻击力      | number  |                                                                   —                                                                   |                                ?：-1，∞：-2                                |         0         |
@@ -167,6 +181,8 @@ http.createServer((req, res) => {
 |      twentieth      |       周年       | string  |                                                           '' / 'twentieth'                                                            |                                无 / 20周年                                 |        ''         |
 |       radius        |    是否是圆角    | boolean |                                                                   —                                                                   |                                     —                                      |       true        |
 |        scale        |     卡片缩放     | number  |                                                                   —                                                                   |                                     —                                      |         1         |
+
+星光体主要支持日文假名。查卡时优先使用卡名读音，效果正文沿用数据源原文。可以输入假名，或用 `[効果(こうか)]` 指定读音。
 
 ### 超速决斗
 
@@ -194,7 +210,7 @@ http.createServer((req, res) => {
 |     password      |     卡片密码     | string  |                                        —                                         |                             —                              |    ''     |
 |      legend       |    是否是传说    | boolean |                                        —                                         |                             —                              |   false   |
 |       laser       |       角标       |  enum   |                  '' / 'laser1' / 'laser2' / 'laser3' / 'laser4'                  |                   样式一 / 二 / 三 / 四                    |    ''     |
-|       rare        |       罕贵       |  enum   | 'dt' / 'ur' / 'gr' / 'hr' / 'mr' / 'kc' / 'cr' / 'esr' / 'ser' / 'gser' / 'pser' | DT / UR / GR / HR / MR / KC / CR / ESR / SER / GSER / PSER |    ''     |
+|       rare        |       罕贵       |  enum   | 'sr' / 'rr' / 'pser' | SR / RR / PSER |    ''     |
 |      radius       |    是否是圆角    | boolean |                                        —                                         |                             —                              |   true    |
 |       scale       |     卡片缩放     | number  |                                        —                                         |                             —                              |     1     |
 
