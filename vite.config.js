@@ -71,7 +71,7 @@ export default defineConfig(({ mode }) => {
     publicDir: 'public',
     plugins: [
       vue(),
-      // Electron 插件 + 静态资源拷贝（仅 electron 模式）
+      // Electron 主进程与预加载脚本
       ...(mode === 'electron' ? [
         electron({
           main: {
@@ -81,16 +81,11 @@ export default defineConfig(({ mode }) => {
             input: 'electron/preload.mjs',
           },
         }),
-        viteStaticCopy({
-          targets: [
-            { src: 'src/assets/yugioh-card', dest: 'assets' },
-          ],
-        }),
       ] : []),
-      // website 模式：复制卡片资源到 docs/ 避免远程加载
-      ...(buildTarget === 'website' ? [viteStaticCopy({
+      // Web 与 Electron 的字体加载器均只读取 woff2，保留资源目录结构。
+      ...(!isLib ? [viteStaticCopy({
         targets: [
-          { src: 'src/assets/yugioh-card', dest: 'assets' },
+          { src: ['src/assets/yugioh-card/**/*', '!**/*.ttf'], dest: 'assets' },
         ],
       })] : []),
       ...(isLib ? [viteStaticCopy({
