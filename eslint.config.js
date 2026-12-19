@@ -75,10 +75,22 @@ export default defineConfig([
     },
   },
   {
+    // 读音表由 JSON.stringify 生成，保留 JSON 的引号和空格格式。
+    files: ['src/data/kanji-readings.js'],
+    rules: { quotes: 'off', 'object-curly-spacing': 'off' },
+  },
+  {
     ignores: [
       'node_modules',
       'docs',
       'public',
+      'dist',
+      'dist-electron',
+      'release',
+      'output',
+      'reports',
+      '.codebuddy',
+      'play/opentype.min.js',
     ],
   },
 ]);

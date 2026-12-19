@@ -1,7 +1,7 @@
-import { app, BrowserWindow, globalShortcut, shell } from 'electron';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { app, BrowserWindow, globalShortcut, shell } from 'electron';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 

@@ -1,5 +1,5 @@
-import { contextBridge } from 'electron';
 import { join } from 'node:path';
+import { contextBridge } from 'electron';
 
 /**
  * 向渲染进程暴露 resourcePath：
