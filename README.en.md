@@ -24,7 +24,11 @@
 
 ## Card Studio
 
-Card Studio opens in **Card set** mode with the standard Yu-Gi-Oh! template. Select a card and click its name, artwork, effect text, or ATK/DEF values to edit them. Switch to **Single card** for all five templates.
+Card Studio opens in **Single card** mode with all five templates available. The standard template starts with Blue-Eyes White Dragon. Switch to Spell or Trap to try Pot of Greed or Mirror Force. The artwork for these two cards loads online. Each type keeps its draft until you reload the page. Pendulum and Monster share a draft.
+
+The bottom right of the preview groups random selection, phonetics, import, export, batch export, reset, image scale and PNG export. Click the name, artwork, effect text or ATK/DEF on the card to edit it.
+
+Open the second tab, **Card set**, to edit the sample set or start a new set using the standard template.
 
 - **Rename card** lets you update linked names. Try renaming the sample card 雾港灯塔 to 雾港长明灯. Select **Update references**, review the affected text, then choose **Apply rename**. **Undo rename** restores the most recent rename if you haven't added or removed cards or edited the affected fields since then.
 - **Check set** flags duplicate card names and set numbers. It matches only full names enclosed in 「」 in effect and Pendulum effect text. References marked **Outside set** may name an archetype or another card. Select a reference to review its source.
