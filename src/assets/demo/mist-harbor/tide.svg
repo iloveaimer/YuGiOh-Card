@@ -1,0 +1,72 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="1800" height="1800" viewBox="8 -27 264 264">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#141635"/>
+      <stop offset=".52" stop-color="#574e8b"/>
+      <stop offset="1" stop-color="#eaa6aa"/>
+    </linearGradient>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#4a7d9a"/>
+      <stop offset=".74" stop-color="#212847"/>
+      <stop offset="1" stop-color="#101d36"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#ffc48e" stop-opacity=".48"/>
+      <stop offset="1" stop-color="#ffb6db" stop-opacity="0"/>
+    </radialGradient>
+    <path id="star" d="M0-11Q1-1 8 0Q1 1 0 11Q-1 1-8 0Q-1-1 0-11Z" fill="#ffefb9"/>
+    <pattern id="stars" width="83" height="77" patternUnits="userSpaceOnUse">
+      <circle cx="30" cy="8" r=".9" fill="#ffefbb"/>
+      <circle cx="54" cy="25" r="1.1" fill="#fff9cc"/>
+      <circle cx="12" cy="39" r=".8" fill="#ffefbb"/>
+      <circle cx="66" cy="63" r=".6" fill="#ffefbb"/>
+      <use xlink:href="#star" transform="translate(28 50) scale(.42)"/>
+    </pattern>
+  </defs>
+  <path fill="url(#sky)" d="M0-30H280V155H0z"/>
+  <path fill="url(#stars)" d="M0-30H280V136H0z"/>
+  <circle cx="158" cy="62" r="80" fill="url(#glow)"/>
+  <g stroke="#f8d495" fill="none">
+    <circle cx="158" cy="62" r="49" opacity=".7"/>
+    <circle cx="158" cy="62" r="53" opacity=".52" stroke-dasharray="1 5"/>
+    <path d="M42 89A119 119 0 0 1 94-38M229-28A114 114 0 0 1 270 85" opacity=".36"/>
+    <path d="M92 69A66 66 0 0 1 202 13M215 29A66 66 0 0 1 144 127" opacity=".33"/>
+    <path d="M158-22V8M144-8h28M203 57l52 10" stroke-linecap="round"/>
+  </g>
+  <path d="M173 24a41 41 0 1 0 25 55 37 37 0 0 1-25-55" fill="#ffeaba"/>
+  <use xlink:href="#star" x="181" y="51"/>
+  <use xlink:href="#star" x="55" y="34"/>
+  <use xlink:href="#star" x="158" y="-8"/>
+  <use xlink:href="#star" transform="translate(223 61) scale(.67)"/>
+  <path d="M0 113q49-12 90 15t92 6q56-31 98-21v50H0Z" fill="#604674"/>
+  <path d="M0 116q58-2 127 33 32 12 88-15 33-16 65-13v40H0z" fill="#3f365f"/>
+  <path d="M0 143Q40 141 71 146T133 146T212 145T280 144V242H0Z" fill="#38718a"/>
+  <path d="M0 148C65 154 67 26 136 91Q101 80 98 98q2 38 63 54c48 14 78-8 119-48v140H0Z" fill="url(#sea)"/>
+  <path d="M0 143C61 133 60 45 125 76q28 14 9 40 1-31-32-19C65 117 63 161 0 178Z" fill="#4a7e99"/>
+  <path d="M0 158C73 137 60 40 129 81q19 19 2 34c10-18-16-26-27-17q-20 7-29 37c3-21 10-36 18-47Q36 143 0 158Z" fill="#8bc9c6"/>
+  <path d="M7 144C54 132 74 32 130 78q21 18 3 37 6-18-10-21l-5 6-8-7-10 6-1-7-15 12-2-9-23 29 4-13Q39 142 7 144Z" fill="#fff1cd"/>
+  <path d="M0 177q54-14 83-48-22 42-60 55t-23 3ZM56 203q29-41 64-30 49 17 89-18 52-42 71-36v84Z" fill="#30627b"/>
+  <path d="M0 173q25 17 53 20 58-27 116-4 39 13 111-20v80H0Z" fill="#1d3153"/>
+  <path d="M0 190q59 21 109 1 28 0 59 6 74 6 112-8v14q-61 17-122 1-21-5-45-4-78 17-113 0Z" fill="#397294"/>
+  <path d="M0 232q71-40 137-22 58 19 143 0v38H0z" fill="#102445"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M60 194q19-35 77-21t96-29q33-35 47-30m-143 77q70 2 103-34m-211 43q23-34 64-49" stroke="#a1cfc8" stroke-width="4"/>
+    <path d="M15 166Q57 149 70 122M52 166q36-35 36-57m12 4q11 41 62 51m-90 57q32-10 65-2 60 16 118-1" stroke="#6fabc3" stroke-width="2"/>
+    <path d="M0 188q34-6 61-33M101 186q34-2 67 1m41 13q38-25 71-60M155 146q21 6 40 1M18 225q23-13 46-15m36 16q20-3 36 2" stroke="#e7b588" stroke-width="2"/>
+    <path d="M180 183q31-9 61-37m-121-35q2 8 8 11M79 189q12-9 28-9" stroke="#fff1cd" stroke-width="2.5"/>
+  </g>
+  <g fill="#ffeed2">
+    <circle cx="94" cy="64" r="3"/>
+    <circle cx="75" cy="74" r="2"/>
+    <circle cx="54" cy="96" r="1.7"/>
+    <circle cx="150" cy="109" r="2.3"/>
+    <circle cx="145" cy="116" r="1.4"/>
+    <circle cx="125" cy="123" r="1.5"/>
+    <circle cx="232" cy="126" r="2.8"/>
+    <circle cx="246" cy="114" r="1.5"/>
+    <circle cx="262" cy="106" r="2.1"/>
+  </g>
+  <use xlink:href="#star" transform="translate(241 135) scale(.77)"/>
+  <use xlink:href="#star" transform="translate(66 179) scale(.53)"/>
+  <use xlink:href="#star" transform="translate(199 224) scale(.5)"/>
+</svg>

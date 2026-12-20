@@ -1,0 +1,70 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="1800" height="1800" viewBox="8 -27 264 264">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#052139"/>
+      <stop offset=".54" stop-color="#25787c"/>
+      <stop offset=".93" stop-color="#ffd394"/>
+    </linearGradient>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#388e92"/>
+      <stop offset=".63" stop-color="#133e57"/>
+      <stop offset="1" stop-color="#091f36"/>
+    </linearGradient>
+    <linearGradient id="beam">
+      <stop stop-color="#fff0aa" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#fff4bd" stop-opacity=".95"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#fff8bd"/>
+      <stop offset="1" stop-color="#fdd572" stop-opacity="0"/>
+    </radialGradient>
+    <path id="star" d="M0-11Q1-1 8 0Q1 1 0 11Q-1 1-8 0Q-1-1 0-11Z" fill="#ffefb9"/>
+    <pattern id="stars" width="73" height="72" patternUnits="userSpaceOnUse">
+      <circle cx="30" cy="8" r=".8" fill="#ffefbb"/>
+      <circle cx="54" cy="25" r="1.1" fill="#fff9cc"/>
+      <circle cx="12" cy="39" r=".7" fill="#ffefbb"/>
+      <circle cx="66" cy="63" r=".6" fill="#ffefbb"/>
+      <use xlink:href="#star" transform="translate(28 50) scale(.45)"/>
+    </pattern>
+  </defs>
+  <path fill="url(#sky)" d="M0-30H280V158H0z"/>
+  <path fill="url(#stars)" d="M0-30H280V110H0z"/>
+  <circle cx="75" cy="87" r="84" fill="url(#glow)" opacity=".62"/>
+  <circle cx="75" cy="87" r="39" fill="#ffe3a6"/>
+  <g fill="none" stroke="#ffe8b0">
+    <circle cx="75" cy="87" r="45" opacity=".7"/>
+    <path d="M-6 39A94 94 0 0 1 152 33M0 20A101 101 0 0 1 122-3" opacity=".4"/>
+    <path d="M197 11L256-17M207 12l14-6" stroke-linecap="round"/>
+  </g>
+  <use xlink:href="#star" x="197" y="11"/>
+  <path d="M0 110L31 99 42 103 66 94 113 125 144 119 179 137 232 100 276 89 280 89V156H0Z" fill="#34737b"/>
+  <path d="M0 105l82 5-43 4 35 2-74 3zm195 11 85-16v10l-39 2 18 3z" fill="#ffebbb" opacity=".62"/>
+  <path d="M0 116L30 121 55 112 112 142 177 147 217 121 243 127 280 105V156H0Z" fill="#155062"/>
+  <path d="M0 134l41 6 21-8 41 7 29-2 38 8 97-10 13-8v18H0z" fill="#103b4a"/>
+  <path d="M0 143Q40 141 71 146T133 146T212 145T280 144V244H0Z" fill="url(#sea)"/>
+  <path d="M0 164Q21 154 47 161T102 162T165 157T233 160T280 157V203H0Z" fill="#17445d"/>
+  <path d="M101 165l29-21 13-18 34-7 29 11 31-3 43 16v51l-65-15-45-5Z" fill="#0b2d3b"/>
+  <path d="M95 167l34-24 14-19 32-5-21 11-13 19-25 6-1 9Zm84-39 22 3 12 21-17-10Z" fill="#61998d"/>
+  <path d="M148 167l22-28-8 15 16-5-12 14zm58-33 30-7 33 13-32-7-18 8z" fill="#1b4e56"/>
+  <path d="M152 124L163 48h20l10 84-17-10Z" fill="#ffdf9f"/>
+  <path d="M173 48h10l11 85-21-11Z" fill="#b16143"/>
+  <path d="M159 73l28-8 2 15-32 9Z" fill="#134956"/>
+  <path d="M170 120v-14q0-8 7-4v21M153 49h40v6h-40zM161 34h24v15h-24zM167 57h3v7h-3z" fill="#0e3443"/>
+  <path d="M165 37h5v9h-5zm8 0h8v9h-8z" fill="#ffe299"/>
+  <path d="M173 17l-2 10-16 9h36l-16-9z" fill="#182f40"/>
+  <path d="M155 49v-6h36v6m-32-6v6m28-6v6" fill="none" stroke="#182f40" stroke-width="1.4"/>
+  <path d="M173 42L0 0v78z" fill="url(#beam)"/>
+  <circle cx="173" cy="42" r="22" fill="url(#glow)"/>
+  <use xlink:href="#star" x="173" y="42"/>
+  <use xlink:href="#star" x="240" y="26"/>
+  <path d="M30 94q10-6 18 0 7-9 15-7m37-16q8-4 12 1 5-9 12-7" fill="none" stroke="#103d45" stroke-width="2"/>
+  <path d="M0 191Q40 173 93 187T189 182T280 174V243H0Z" fill="#0f293e"/>
+  <path d="M0 201q18 19 73 6t82-1q53 19 125-12v23q-68 12-118-1t-93 3q-33 12-69-4z" fill="#245967"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M1 164Q21 154 47 161T102 162M139 157Q160 153 184 157M119 168q19-4 54-2m53 1 34-2M0 192q40-20 92-5M204 180l50-10M95 203Q127 197 162 209T258 201" stroke="#9bd1c2" stroke-width="1.7"/>
+    <path d="M20 172h28m52 6h39m-9-5h40m-11 12h18M17 152h35m16 1h33m137-3h36M48 196h43m113-2h39M132 224h41m12 4h36" stroke="#eab579" stroke-width="1.8"/>
+    <path d="M65 149h20m-26 6h30m-19 4h32m-47 13h42m-45 7h33m-19 7h18m-15 6h22m-32 11h22m-46 9h32m-19 10h35" stroke="#ffe8b0" stroke-width="2.7"/>
+  </g>
+  <use xlink:href="#star" transform="translate(75 172) scale(.72)"/>
+  <use xlink:href="#star" transform="translate(58 212) scale(.45)"/>
+</svg>
