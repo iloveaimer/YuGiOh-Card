@@ -76,6 +76,24 @@ export const normalizeForeignCard = source => {
   return result;
 };
 
+// 文件和 JSON 编辑器需要能辨认出卡片，不能把空对象或整套文件当成一张卡覆盖草稿。
+export function readCardFile(raw, defaults) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || 'cards' in raw || raw.format === 'yugioh-card-set') {
+    throw new TypeError('Expected a single card');
+  }
+  const fields = 'cardBack' in defaults ? ['image', 'cardBack']
+    : 'logo' in defaults ? ['logo', 'konami', 'register']
+      : ['name', 'cardType', 'description', 'password', 'image', 'type'];
+  if (!isForeignCard(raw) && !fields.some(field => Object.hasOwn(raw, field))) {
+    throw new TypeError('No card fields');
+  }
+  const data = readCardData(raw, defaults);
+  if ('cardType' in defaults && !['monster', 'spell', 'trap', 'pendulum'].includes(data.type)) {
+    throw new TypeError('Unknown card type');
+  }
+  return data;
+}
+
 // 单卡导入、批量导出和 JSON 编辑器使用同一套缺省值。先校验，再更新界面。
 export function readCardData(raw, defaults) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || Object.hasOwn(raw, '__proto__')) {

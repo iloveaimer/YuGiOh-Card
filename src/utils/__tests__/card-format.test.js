@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isForeignCard, normalizeForeignCard, readCardData } from '../card-format.js';
+import { isForeignCard, normalizeForeignCard, readCardData, readCardFile } from '../card-format.js';
+
+test('文件导入拒绝空对象、无关数据、非法类型和整套项目，保留各模板的合法格式', () => {
+  const demo = { type: 'monster', cardType: 'normal', name: '初始卡' };
+  for (const raw of [{}, { value: 1 }, { type: 'unknown' }, { name: '合集', cards: [] }, { format: 'yugioh-card-set' }]) {
+    assert.throws(() => readCardFile(raw, demo), TypeError);
+  }
+  assert.equal(readCardFile({ cardName: '别名' }, demo).name, '别名');
+  assert.equal(readCardFile({ name: '新卡' }, demo).name, '新卡');
+  assert.equal(readCardFile({ image: 'image.jpg' }, { cardBack: false }).image, 'image.jpg');
+  assert.equal(readCardFile({ logo: 'tcg' }, { logo: 'ocg' }).logo, 'tcg');
+});
 
 test('本项目数据不判定为外部格式', () => {
   assert.equal(isForeignCard({ cardType: 'normal', description: 'x' }), false);
