@@ -24,11 +24,11 @@
 
 ## Card Studio
 
-Card Studio opens in **Single card** mode with all five templates available. The standard template starts with Blue-Eyes White Dragon. Switch to Spell or Trap to try Pot of Greed or Mirror Force. The artwork for these two cards loads online. Each type keeps its draft until you reload the page. Pendulum and Monster share a draft.
+Card Studio opens in **Single card** mode with five templates and the original Blue-Eyes White Dragon artwork. Changing a card’s type preserves its name, effect, artwork and stats. Each template keeps a separate draft until the page reloads.
 
-The bottom right of the preview groups random selection, phonetics, import, export, batch export, reset, image scale and PNG export. Click the name, artwork, effect text or ATK/DEF on the card to edit it.
+The bottom right of the preview groups random selection, phonetics, import, export, reset, image scale and PNG export. After a reset, search, random selection, phonetic conversion or import, choose **Undo replacement** before editing again or switching cards.
 
-Open the second tab, **Card set**, to edit the sample set or start a new set using the standard template.
+The **Card set** tab starts with Blue-Eyes White Dragon, Pot of Greed and Mirror Force. The latter two illustrations load online. Batch export is available here for the current set or external JSON files with a choice of template. Choose **Sample sets** and **Mist Harbor** to try linked renaming.
 
 - **Rename card** lets you update linked names. Try renaming the sample card 雾港灯塔 to 雾港长明灯. Select **Update references**, review the affected text, then choose **Apply rename**. **Undo rename** restores the most recent rename if you haven't added or removed cards or edited the affected fields since then.
 - **Check set** flags duplicate card names and set numbers. It matches only full names enclosed in 「」 in effect and Pendulum effect text. References marked **Outside set** may name an archetype or another card. Select a reference to review its source.
