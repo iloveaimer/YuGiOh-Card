@@ -23,11 +23,11 @@
         <span>Yu-Gi-Oh!</span>
       </h1>
       <div class="mode-switch">
-        <button type="button" :aria-pressed="studio" @click="switchMode(true)">
-          <el-icon><Collection /></el-icon>{{ t('setMode') }}
-        </button>
         <button type="button" :aria-pressed="!studio" @click="switchMode(false)">
           <el-icon><Postcard /></el-icon>{{ t('singleMode') }}
+        </button>
+        <button type="button" :aria-pressed="studio" @click="switchMode(true)">
+          <el-icon><Collection /></el-icon>{{ t('setMode') }}
         </button>
       </div>
       <div class="toolbar-spacer" />
@@ -412,10 +412,10 @@
             <div v-if="showCardAttr" class="field">
               <label class="field-label">{{ t('type') }}</label>
               <el-radio-group
-                v-model="formData.type"
+                :model-value="formData.type"
                 class="type-buttons"
                 :aria-label="t('type')"
-                @change="setCardType"
+                @update:model-value="setCardType"
               >
                 <el-radio-button
                   v-for="opt in cardTypeChoices"
@@ -498,6 +498,7 @@
                 :id="'card-' + symbolKey"
                 class="attribute-options"
                 :class="{ 'spell-trap-icons': showSpellTrapIcon }"
+                :style="{ '--symbol-count': symbolOptions.length }"
                 role="radiogroup"
                 :aria-label="t(symbolKey)"
               >
@@ -1130,6 +1131,7 @@ import EditorSections from './EditorSections.vue';
 import EffectInput from './EffectInput.vue';
 import SetLibrary from './SetLibrary.vue';
 import { t, setLocale, useUiLocale } from '@/i18n';
+import { CLASSIC_PASSWORDS, CLASSIC_TEXTS, createClassicCard } from '@/assets/demo/classic-cards';
 import fieldCenterDemo from '@/assets/demo/field-center-demo';
 import rushDuelDemo from '@/assets/demo/rush-duel-demo';
 import yugiohBackDemo from '@/assets/demo/yugioh-back-demo';
@@ -1144,6 +1146,7 @@ import {
 } from '@/utils/customFont';
 import { readCardData } from '@/utils/card-format';
 import { createCardSearch } from '@/utils/card-search';
+import { CARD_ICONS, cardIcon } from '@/utils/card-symbols';
 import { cardFileName, exportCardPng } from '@/utils/export-card';
 import { clampExportRatio } from '@/utils/export-size';
 import { RACE_MAP } from '@/utils/ocgData';
@@ -1303,16 +1306,11 @@ const showAtkBar = computed(() => isYugioh.value && showAttribute.value);
 const showMaximumAtk = computed(() => isRushDuel.value && showMonsterType.value);
 const showSpellTrapIcon = computed(() => showCardAttr.value && ['spell', 'trap'].includes(formData.type));
 const symbolKey = computed(() => showSpellTrapIcon.value ? 'icon' : 'attribute');
-// 自定义卡仍可选择任意六种符号，保留原有图标取值和顺序。
-const symbolOptions = computed(() => showSpellTrapIcon.value ? [
-  { label: t('none'), value: '' },
-  { label: t('equip'), value: 'equip' },
-  { label: t('field'), value: 'field' },
-  { label: t('quickPlay'), value: 'quick-play' },
-  { label: t('ritual'), value: 'ritual' },
-  { label: t('continuous'), value: 'continuous' },
-  { label: t('counter'), value: 'counter' },
-] : attributeOptions.value);
+const symbolOptions = computed(() => showSpellTrapIcon.value
+  ? CARD_ICONS[formData.type].map(value => ({
+    value, label: t(value === 'quick-play' ? 'quickPlay' : value || 'normal'),
+  }))
+  : attributeOptions.value);
 const spellTrapImage = icon => `${resourcePath}/${form.card}/image/icon-${icon}.png`;
 const showCopyright = computed(() => isYugioh.value || isYugiohSeries2.value);
 const showLaser = showCardAttr;
@@ -1481,16 +1479,17 @@ const changeLanguage = lang => {
     search('language');
     return;
   }
-  const demo = Object.values(DEFAULT_CARD_BY_LANG).find(data =>
+  const texts = CLASSIC_TEXTS[formData.type] || DEFAULT_CARD_BY_LANG;
+  const demo = Object.values(texts).find(data =>
     data.name === formData.name || data.description === formData.description);
-  if (demo && password === getCardEntry(form.card).demo.password) {
-    translateFields(demo, DEFAULT_CARD_BY_LANG[lang]);
+  if (demo && texts[lang] && password === (CLASSIC_PASSWORDS[formData.type] || getCardEntry(form.card).demo.password)) {
+    translateFields(demo, texts[lang]);
   }
   updateCard();
 };
 
 onMounted(async () => {
-  mountDraft('yugioh', entries.value[setIndex.value]);
+  mountDraft('yugioh');
   window.addEventListener('paste', onPaste);
   window.addEventListener('keydown', onShortcut);
   previewObserver = new ResizeObserver(fitPreview);
@@ -1664,8 +1663,29 @@ const setPendulumZoom = zoom => {
   onSliderInput();
 };
 
+// 单卡按模板和类型保存草稿，灵摆沿用怪兽的数据。套卡中每个条目始终对应同一张卡。
+const typeDrafts = new Map();
+const draftKey = type => form.card + '/' + (type === 'pendulum' ? 'monster' : type);
+const savePreviousType = type => {
+  if (studio.value || !showCardAttr.value || draftKey(formData.type) === draftKey(type)) return false;
+  typeDrafts.set(draftKey(formData.type), readDraft());
+  return true;
+};
+
+const singleDemo = type => {
+  const { demo } = getCardEntry(form.card);
+  return showCardAttr.value && (type === 'spell' || type === 'trap')
+    ? createClassicCard(type, formData.language, demo, getYgotokenImageUrl)
+    : demo;
+};
+
 const setCardType = type => {
+  if (savePreviousType(type)) {
+    const draft = typeDrafts.get(draftKey(type));
+    replaceForm(draft?.data || singleDemo(type), draft?.original, draft?.lastLookup);
+  }
   formData.type = type;
+  formData.icon = cardIcon(type, formData.icon);
   if (formData.rare && !rarityOptions.value.includes(formData.rare)) formData.rare = '';
   updateCard();
 };
@@ -1694,7 +1714,7 @@ const updateCard = () => {
 
 const resetCard = () => {
   if (studio.value) resetSetCard();
-  else replaceForm(getCardEntry(form.card).demo);
+  else replaceForm(singleDemo(formData.type));
   resetZoom();
   updateCard();
   ElMessage.success(t('resetSuccess'));
@@ -1819,7 +1839,9 @@ const importData = () => {
       const parsed = JSON.parse(await file.text());
       if (revision !== artworkRevision.value) return;
       if (parsed?.format === 'yugioh-card-set') throw new TypeError('Expected a single card');
-      replaceForm(readCardData(parsed, getCardEntry(form.card).demo));
+      const data = readCardData(parsed, getCardEntry(form.card).demo);
+      savePreviousType(data.type);
+      replaceForm(data);
       updateCard();
       ElMessage.success(t('importSuccess'));
     } catch {
@@ -1947,6 +1969,7 @@ const search = async (source, selectedPassword) => {
       return;
     }
     // 卡密、卡名、属性和卡图一起提交，避免慢响应把两次搜索的内容拼在一起。
+    savePreviousType(result.data.type);
     lastLookup = result.data;
     artworkRevision.value++;
     originalArt.value = '';
@@ -1978,6 +2001,7 @@ watch(() => jsonData.value, newVal => {
   if (!jsonEditorOpen.value || newVal === jsonSnapshot) return;
   try {
     const data = readCardData(JSON.parse(newVal), getCardEntry(form.card).demo);
+    savePreviousType(data.type);
     replaceForm(data, data.image === formData.image ? originalArt.value : '', lastLookup);
     cardLeaf.value?.setData(buildCardData());
   } catch {
@@ -2639,7 +2663,7 @@ const autoPhonetic = async () => {
 
 .attribute-options {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--symbol-count), minmax(0, 1fr));
   gap: 2px;
 
   label {
@@ -2668,7 +2692,6 @@ const autoPhonetic = async () => {
   }
   img { width: 100%; max-width: 26px; }
   &.spell-trap-icons {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
     label { padding: 4px 1px; height: auto; min-height: 36px; }
     img { width: 24px; height: 24px; }
     .el-icon { height: 24px; font-size: 17px; }

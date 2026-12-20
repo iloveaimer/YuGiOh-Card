@@ -1,3 +1,5 @@
+import { cardIcon } from './card-symbols.js';
+
 // 外部卡片数据的字段归一化。
 //
 // 其它制卡器导出的 JSON 字段名各不相同，这里只做「同义字段认领」，
@@ -80,6 +82,9 @@ export function readCardData(raw, defaults) {
     throw new TypeError('Expected a card object');
   }
   const data = { ...defaults, ...(isForeignCard(raw) ? normalizeForeignCard(raw) : raw) };
+  if ('icon' in data && (data.type === 'spell' || data.type === 'trap')) {
+    data.icon = cardIcon(data.type, data.icon);
+  }
   if (data.password != null) data.password = String(data.password);
   for (const field of ['nameZoom', 'typeZoom']) {
     if (field in data && (!Number.isFinite(data[field]) || data[field] < 0.75 || data[field] > 1.25)) {

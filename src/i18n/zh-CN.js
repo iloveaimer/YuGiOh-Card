@@ -1,7 +1,7 @@
 // 界面语言：简体中文
 export default {
   // 套卡工作台
-  setMode: '套卡创作',
+  setMode: '套卡制作',
   singleMode: '单卡编辑',
   studioName: '卡匣',
   openSet: '打开套卡',

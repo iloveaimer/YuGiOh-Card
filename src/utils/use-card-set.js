@@ -14,7 +14,7 @@ function blankCard(name) {
 
 // 仅活动卡挂载画布。其他卡保存数据和本次会话独有的裁切原图、检索记录。
 export function useCardSet(formData, readDraft, loadDraft) {
-  const studio = ref(true);
+  const studio = ref(false);
   const title = ref('雾港航线');
   const active = ref(0);
   const entries = shallowRef(mistHarborCards.map(data => ({ data, baseline: data })));

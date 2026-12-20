@@ -1,3 +1,5 @@
+import { cardIcon } from './card-symbols.js';
+
 // OCG 卡片数据字典与解析工具。
 //
 // 负责把百鸽（ygocdb）与 ygoprodeck 的接口字段还原成渲染层需要的数据，
@@ -141,7 +143,7 @@ export function fromYgocdb(record, lang, nameSource) {
     arrowList: cardType === 'link'
       ? ARROWS.flatMap((arrow, index) => text.types?.includes(`[${arrow}]`) ? [index + 1] : [])
       : [],
-    icon: monster ? '' : SPELL_TRAP_ICONS[iconKey] || '',
+    icon: cardIcon(type, SPELL_TRAP_ICONS[iconKey]),
     description: (text.desc || '').trim(),
     pendulumDescription: pendulum ? (text.pdesc || '').trim() : '',
     pendulumScale: pendulum ? (data.level >> 16) & 0xff : 0,
@@ -167,7 +169,7 @@ export function fromYgoprodeck(record) {
     level: cardType === 'link' ? record.linkval ?? 0 : monster && cardType !== 'xyz' ? record.level ?? 0 : 0,
     rank: cardType === 'xyz' ? record.level ?? 0 : 0,
     arrowList: cardType === 'link' ? (record.linkmarkers || []).map(m => YGOPRODECK_MARKERS[m]).filter(Boolean) : [],
-    icon: monster ? '' : YGOPRODECK_ICON[record.race] || '',
+    icon: cardIcon(type, YGOPRODECK_ICON[record.race]),
     description: pendulum ? (record.monster_desc || record.desc || '').trim() : record.desc || '',
     pendulumDescription: pendulum ? (record.pend_desc || '').trim() : '',
     pendulumScale: pendulum ? record.scale ?? 0 : 0,
