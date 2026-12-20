@@ -57,20 +57,80 @@ try {
   };
 
   await page.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' });
-  // 套卡是默认首页，单卡应保留独立的五种模板及原有回归用例。
   const hotspot = id => page.locator(`.card-hotspots [data-field="${id}"]`);
   const entry = index => page.locator('.card-entry').nth(index);
   const readSet = async () => JSON.parse(await download('保存套卡'));
+  const modes = page.locator('.mode-switch button');
+  const toolbar = page.locator('.card-canvas + .preview-toolbar');
+  const exportScale = toolbar.locator('.export-controls .el-select');
   const checkToolbar = async () => {
-    const labels = await page.locator('.action-toolbar button').allInnerTexts();
+    const labels = await toolbar.locator('.action-toolbar button').allInnerTexts();
     assert.deepEqual(labels.map(label => label.trim()), ['随机一卡', '注音', '导入', '导出', '批量导出', '重置']);
-    const boxes = await page.locator('.action-toolbar button').evaluateAll(buttons =>
+    const canvas = await page.locator('.card-canvas').boundingBox();
+    const zoom = await toolbar.locator('.zoom-controls').boundingBox();
+    const boxes = await toolbar.locator('.action-toolbar button, .export-controls .el-select, .export-controls button').evaluateAll(buttons =>
       buttons.map(button => button.getBoundingClientRect().toJSON()));
+    assert.equal(boxes.length, 8);
+    assert.ok(zoom.x - canvas.x <= 16);
+    assert.ok(canvas.x + canvas.width - boxes.at(-1).right <= 16);
     boxes.forEach((box, i) => {
       assert.ok(box.width > 0 && box.height > 0);
+      assert.ok(box.top >= canvas.y + canvas.height && box.right <= canvas.x + canvas.width);
       if (i) assert.ok(box.top >= boxes[i - 1].bottom || box.left >= boxes[i - 1].right);
     });
+    if (canvas.width >= 880) {
+      assert.ok(boxes.every(box => Math.abs(box.top - boxes[0].top) <= 1));
+      assert.ok(boxes.slice(1).every((box, i) => box.left - boxes[i].right <= 8));
+    }
   };
+  const chooseType = label => page.locator('.type-buttons').getByText(label, { exact: true }).click();
+  const symbols = page.locator('#card-icon');
+  const checkIcons = async (template, type) => {
+    await hotspot('icon').click();
+    assert.equal(await page.evaluate(() => document.activeElement.name), 'icon');
+    const expected = type === 'spell'
+      ? ['', 'continuous', 'equip', 'field', 'quick-play', 'ritual']
+      : ['', 'continuous', 'counter'];
+    const values = await symbols.getByRole('radio').evaluateAll(radios => radios.map(radio => radio.value));
+    assert.deepEqual(values.sort(), expected);
+    assert.equal(await symbols.getByRole('radio', { name: /通常/ }).inputValue(), '');
+    assert.equal(await symbols.locator('img').count(), expected.length - 1);
+    await page.waitForFunction(() => [...document.querySelectorAll('#card-icon img, .type-buttons img')]
+      .every(image => image.naturalWidth > 0));
+    for (const value of expected) {
+      const icon = symbols.locator('label').filter({ has: page.locator(`input[value="${value}"]`) }).locator('img');
+      if (value) assert.ok((await icon.getAttribute('src')).endsWith(`/${template}/image/icon-${value}.png`));
+      else assert.equal(await icon.count(), 0);
+    }
+  };
+  // 首次打开单卡编辑时，各类别有自己的示例，再次切回时应恢复各自的编辑内容。
+  assert.deepEqual((await modes.allInnerTexts()).map(label => label.trim()), ['单卡编辑', '套卡制作']);
+  assert.equal(await modes.first().getAttribute('aria-pressed'), 'true');
+  assert.equal(await button('游戏王').getAttribute('aria-pressed'), 'true');
+  await checkToolbar();
+  const nameInput = page.locator('#card-name');
+  assert.equal(await nameInput.inputValue(), '青眼白龙');
+  await nameInput.fill('怪兽草稿');
+  for (const [label, type, name, icon] of [
+    ['魔法', 'spell', '强欲之壶', '速攻'],
+    ['陷阱', 'trap', '神圣防护罩 - 反射镜力', '反击'],
+  ]) {
+    await chooseType(label);
+    assert.equal(await nameInput.inputValue(), name);
+    await checkIcons('yugioh', type);
+    assert.ok(await symbols.getByRole('radio', { name: /通常/ }).isChecked());
+    await symbols.getByRole('radio', { name: icon }).check();
+    await nameInput.fill(label + '草稿');
+  }
+  for (const [label, icon] of [['魔法', '速攻'], ['陷阱', '反击'], ['怪兽', null]]) {
+    await chooseType(label);
+    assert.equal(await nameInput.inputValue(), label + '草稿');
+    if (icon) assert.ok(await symbols.getByRole('radio', { name: icon }).isChecked());
+    else assert.equal(await symbols.count(), 0);
+  }
+  await button('重置').click();
+  assert.equal(await nameInput.inputValue(), '青眼白龙');
+  await button('套卡制作').click();
   const review = page.locator('.set-dialog');
   const changeName = async (name, linked) => {
     await hotspot('name').click();
@@ -96,23 +156,12 @@ try {
   const startSet = await readSet();
   assert.equal(startSet.cards[0].name, '雾港灯塔');
   assert.ok(startSet.cards.every(item => item.image.startsWith('data:image/svg+xml')));
-  const checkIcons = async template => {
-    await hotspot('icon').click();
-    assert.equal(await page.evaluate(() => document.activeElement.name), 'icon');
-    const icons = page.locator('#card-icon img');
-    assert.equal(await icons.count(), 6);
-    await page.waitForFunction(() => [...document.querySelectorAll('#card-icon img, .type-buttons img')]
-      .every(image => image.naturalWidth > 0));
-    for (const source of await icons.evaluateAll(list => list.map(image => image.src))) {
-      assert.ok(source.includes('/' + template + '/image/icon-'));
-    }
-  };
-  await checkIcons('yugioh');
-  await page.locator('#card-icon').getByRole('radio', { name: '速攻' }).check();
+  await checkIcons('yugioh', 'spell');
+  await symbols.getByRole('radio', { name: '速攻' }).check();
   assert.equal(JSON.parse(await download('导出')).icon, 'quick-play');
   await entry(2).click();
-  await checkIcons('yugioh');
-  await page.locator('#card-icon').getByRole('radio', { name: '反击' }).check();
+  await checkIcons('yugioh', 'trap');
+  await symbols.getByRole('radio', { name: '反击' }).check();
   assert.equal(JSON.parse(await download('导出')).icon, 'counter');
   await button('重置').click();
   await entry(0).click();
@@ -158,7 +207,7 @@ try {
   await openSet(edited);
   await review.getByRole('button', { name: '打开套卡' }).click();
   assert.deepEqual(await readSet(), edited);
-  await page.locator('.preview-toolbar .el-select').click();
+  await exportScale.click();
   await page.getByRole('option', { name: '1x', exact: true }).click();
   const images = [];
   const exported = page.waitForEvent('download', file => {
@@ -189,14 +238,17 @@ try {
   await checkToolbar();
   for (const [choice, template] of [['超速决斗', 'rush-duel'], ['2期', 'yugioh-series-2']]) {
     await button(choice).click();
-    await page.locator('.type-buttons').getByText('陷阱').click();
-    await checkIcons(template);
+    await chooseType('魔法');
+    await checkIcons(template, 'spell');
+    await chooseType('陷阱');
+    await checkIcons(template, 'trap');
+    await chooseType('怪兽');
     await button('重置').click();
   }
   await button('游戏王').click();
   await hotspot('name').click();
   assert.equal(await page.evaluate(() => document.activeElement.id), 'card-name');
-  await button('套卡创作').click();
+  await button('套卡制作').click();
   assert.deepEqual(await readSet(), edited);
   await button('单卡编辑').click();
   for (const width of [390, 768, 940, 1200]) {
@@ -208,13 +260,14 @@ try {
       return card.width > 0 && card.left >= preview.left && card.right <= preview.right &&
         card.top >= preview.top && card.bottom <= preview.bottom && button.right <= preview.right;
     });
+    await checkToolbar();
     await capture(width);
   }
   await page.locator('.el-radio-button').getByText('灵摆').click();
   await page.getByText('灵摆刻度', { exact: true }).waitFor();
   await page.locator('.el-radio-button').getByText('怪兽').click();
   await button('放大').click();
-  await page.locator('.preview-toolbar .el-select').click();
+  await exportScale.click();
   await page.getByRole('option', { name: '1x', exact: true }).click();
   const png = await download('导出图片');
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1394, 2031]);
@@ -419,12 +472,12 @@ try {
   await select('card-type', '天空龙');
 
   await button('游戏王').click();
-  await page.locator('.preview-toolbar .el-select').click();
+  await exportScale.click();
   await page.getByRole('option', { name: '0.5x', exact: true }).click();
   const [shortcutFile] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')]);
   const half = await readFile(await shortcutFile.path());
   assert.equal(await page.locator('.png-size').innerText(), `${half.readUInt32BE(16)} × ${half.readUInt32BE(20)} px`);
-  await page.locator('.preview-toolbar .el-select').click();
+  await exportScale.click();
   await page.getByRole('option', { name: '5x', exact: true }).click();
   await page.locator('.png-size.limited').waitFor();
   await page.setViewportSize({ width: 390, height: 800 });
@@ -452,13 +505,13 @@ try {
     await button(section).click();
     assert.equal(await page.evaluate(() => document.body.scrollWidth), 360);
     await capture(locale);
-    await page.locator('.mode-switch button').first().click();
+    await modes.last().click();
     await capture('studio-' + locale);
     assert.equal(await page.evaluate(() => document.body.scrollWidth), 360);
-    await page.locator('.mode-switch button').last().click();
+    await modes.first().click();
   }
   assert.deepEqual(errors, []);
-  console.log('套卡联动、校对、撤销、卡面定位、预览布局、导出、检索、JSON 同步、五种模板、草稿、灵摆、符号和卡图裁剪检查通过');
+  console.log('默认示例、魔陷图标、底部工具栏、套卡联动、校对、撤销、卡面定位、预览布局、导出、检索、JSON 同步、五种模板、草稿、灵摆、符号和卡图裁剪检查通过');
 } finally {
   await browser?.close();
   await server.close();
