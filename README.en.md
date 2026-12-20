@@ -22,12 +22,20 @@
   <img src="src/assets/image/banner.jpg">
 </p>
 
+## Card Studio
+
+Card Studio opens in **Card set** mode with the standard Yu-Gi-Oh! template. Select a card and click its name, artwork, effect text, or ATK/DEF values to edit them. Switch to **Single card** for all five templates.
+
+- **Rename card** lets you update linked names. Try renaming the sample card 雾港灯塔 to 雾港长明灯. Select **Update references**, review the affected text, then choose **Apply rename**. **Undo rename** restores the most recent rename if you haven't added or removed cards or edited the affected fields since then.
+- **Check set** flags duplicate card names and set numbers. It matches only full names enclosed in 「」 in effect and Pendulum effect text. References marked **Outside set** may name an archetype or another card. Select a reference to review its source.
+- **Save set** downloads the entire set as JSON. **Open set** also accepts a JSON array of cards using the standard template. **Drafts are not saved automatically.** Save before refreshing, leaving the page, or opening another set.
+
 ## ✨ Features
 
 | Feature                   | Description                                                                            |
 | ------------------------- | -------------------------------------------------------------------------------------- |
 | 🔍 **OCG card search** | Search by passcode or name. Choose among matches by translated name and passcode. |
-| 🗂️ **Editor sections** | Jump to Basics, Artwork, Text or Finish. Each template keeps a draft until the page reloads. Export JSON to keep your work. |
+| 🗂️ **Editor sections** | In Single card mode, jump to Basics, Artwork, Text or Finish. Each template keeps a draft until the page reloads. Export JSON to keep your work. |
 | 🎲 **Random Card**        | Pick a random card from the full OCG database                                          |
 | 🌐 **Multi-Locale Names** | YGOPro / Simplified Chinese / Master Duel / NWBBS / CNOCG                              |
 | 🖼️ **Artwork** | Drop a file or paste an image outside text fields. Pan and zoom to crop to the frame. JSON stores only the applied image. |
