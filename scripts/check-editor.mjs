@@ -59,18 +59,21 @@ try {
   await page.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' });
   const hotspot = id => page.locator(`.card-hotspots [data-field="${id}"]`);
   const entry = index => page.locator('.card-entry').nth(index);
+  const readCard = async () => JSON.parse(await download('导出'));
   const readSet = async () => JSON.parse(await download('保存套卡'));
   const modes = page.locator('.mode-switch button');
   const toolbar = page.locator('.card-canvas + .preview-toolbar');
   const exportScale = toolbar.locator('.export-controls .el-select');
-  const checkToolbar = async () => {
+  const checkToolbar = async (studio = false) => {
+    const expected = ['随机一卡', '注音', '导入', '导出', ...(studio ? ['批量导出'] : []), '重置'];
     const labels = await toolbar.locator('.action-toolbar button').allInnerTexts();
-    assert.deepEqual(labels.map(label => label.trim()), ['随机一卡', '注音', '导入', '导出', '批量导出', '重置']);
+    assert.deepEqual(labels.map(label => label.trim()), expected);
+    assert.equal(await page.getByRole('button', { name: '批量导出', exact: true }).count(), studio ? 1 : 0);
     const canvas = await page.locator('.card-canvas').boundingBox();
     const zoom = await toolbar.locator('.zoom-controls').boundingBox();
     const boxes = await toolbar.locator('.action-toolbar button, .export-controls .el-select, .export-controls button').evaluateAll(buttons =>
       buttons.map(button => button.getBoundingClientRect().toJSON()));
-    assert.equal(boxes.length, 8);
+    assert.equal(boxes.length, expected.length + 2);
     assert.ok(zoom.x - canvas.x <= 16);
     assert.ok(canvas.x + canvas.width - boxes.at(-1).right <= 16);
     boxes.forEach((box, i) => {
@@ -103,33 +106,51 @@ try {
       else assert.equal(await icon.count(), 0);
     }
   };
-  // 首次打开单卡编辑时，各类别有自己的示例，再次切回时应恢复各自的编辑内容。
+  // 单卡切换怪兽、魔法和陷阱只改类别与适用图标，保留正在编辑的内容。
   assert.deepEqual((await modes.allInnerTexts()).map(label => label.trim()), ['单卡编辑', '套卡制作']);
   assert.equal(await modes.first().getAttribute('aria-pressed'), 'true');
   assert.equal(await button('游戏王').getAttribute('aria-pressed'), 'true');
   await checkToolbar();
   const nameInput = page.locator('#card-name');
   assert.equal(await nameInput.inputValue(), '青眼白龙');
+  const blueEyes = await readCard();
+  assert.match(blueEyes.image, /\/blue-eyes-old(?:-[\w-]+)?\.jpg$/);
   await nameInput.fill('怪兽草稿');
-  for (const [label, type, name, icon] of [
-    ['魔法', 'spell', '强欲之壶', '速攻'],
-    ['陷阱', 'trap', '神圣防护罩 - 反射镜力', '反击'],
+  await page.locator('#card-atk').fill('2500');
+  await page.locator('#card-effect').fill('切换类别时保留这段文字');
+  const draft = await readCard();
+  assert.equal(draft.atk, 2500);
+  assert.equal(draft.description, '切换类别时保留这段文字');
+  for (const [label, type, icon] of [
+    ['魔法', 'spell', '速攻'],
+    ['陷阱', 'trap', '反击'],
   ]) {
     await chooseType(label);
-    assert.equal(await nameInput.inputValue(), name);
+    assert.equal(await nameInput.inputValue(), '怪兽草稿');
+    assert.deepEqual(await readCard(), { ...draft, type });
     await checkIcons('yugioh', type);
     assert.ok(await symbols.getByRole('radio', { name: /通常/ }).isChecked());
     await symbols.getByRole('radio', { name: icon }).check();
-    await nameInput.fill(label + '草稿');
   }
-  for (const [label, icon] of [['魔法', '速攻'], ['陷阱', '反击'], ['怪兽', null]]) {
-    await chooseType(label);
-    assert.equal(await nameInput.inputValue(), label + '草稿');
-    if (icon) assert.ok(await symbols.getByRole('radio', { name: icon }).isChecked());
-    else assert.equal(await symbols.count(), 0);
+  await chooseType('怪兽');
+  assert.equal(await symbols.count(), 0);
+  assert.deepEqual(await readCard(), draft);
+  for (const label of ['连接', '通常']) {
+    await page.locator('.el-select').filter({ has: page.locator('#card-cardType') }).click();
+    await page.getByRole('option', { name: label, exact: true }).click();
   }
+  assert.deepEqual(await readCard(), draft);
+  const [invalidFile] = await Promise.all([page.waitForEvent('filechooser'), button('导入').click()]);
+  await invalidFile.setFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  await page.getByText('未识别到卡片数据', { exact: false }).waitFor();
+  assert.deepEqual(await readCard(), draft);
   await button('重置').click();
-  assert.equal(await nameInput.inputValue(), '青眼白龙');
+  assert.deepEqual(await readCard(), blueEyes);
+  await button('撤销替换').click();
+  assert.deepEqual(await readCard(), draft);
+  assert.equal(await button('撤销替换').count(), 0);
+
+  // 首次进入套卡时展示三张独立示例，不能从单卡工作区带入草稿。
   await button('套卡制作').click();
   const review = page.locator('.set-dialog');
   const changeName = async (name, linked) => {
@@ -149,10 +170,37 @@ try {
         view.top >= parent.top && view.bottom <= parent.bottom;
     });
     await capture('studio-' + width);
-    await checkToolbar();
+    await checkToolbar(true);
     assert.equal(await page.evaluate(() => document.body.scrollWidth), width);
   }
   assert.equal(await page.locator('.card-entry').count(), 3);
+  const classic = await readSet();
+  assert.deepEqual(classic.cards.map(({ type, name }) => [type, name]), [
+    ['monster', '青眼白龙'],
+    ['spell', '强欲之壶'],
+    ['trap', '神圣防护罩 - 反射镜力'],
+  ]);
+  assert.deepEqual(classic.cards[0], blueEyes);
+  assert.equal(await entry(0).getAttribute('aria-current'), 'true');
+  for (const [index, current] of classic.cards.entries()) {
+    await entry(index).click();
+    assert.deepEqual(await readCard(), current);
+  }
+  await chooseType('魔法');
+  assert.deepEqual(await readCard(), { ...classic.cards[2], type: 'spell' });
+  await button('重置').click();
+  assert.deepEqual(await readCard(), classic.cards[2]);
+  await page.locator('#card-effect').fill('保存时的文字');
+  await readSet();
+  await page.locator('#card-effect').fill('后来修改的文字');
+  await entry(0).click();
+  await entry(2).click();
+  await button('重置').click();
+  assert.equal((await readCard()).description, '保存时的文字');
+  await button('撤销替换').click();
+  assert.equal((await readCard()).description, '后来修改的文字');
+  await button('示例套卡').click();
+  await review.getByRole('button', { name: '雾港航线', exact: true }).click();
   const startSet = await readSet();
   assert.equal(startSet.cards[0].name, '雾港灯塔');
   assert.ok(startSet.cards.every(item => item.image.startsWith('data:image/svg+xml')));
@@ -209,18 +257,40 @@ try {
   assert.deepEqual(await readSet(), edited);
   await exportScale.click();
   await page.getByRole('option', { name: '1x', exact: true }).click();
+  await button('批量导出').click();
+  await review.getByRole('button', { name: '整套导出 PNG', exact: true }).waitFor();
   const images = [];
   const exported = page.waitForEvent('download', file => {
     images.push(file);
     return images.length === edited.cards.length;
   });
-  await button('整套导出 PNG').click();
+  await review.getByRole('button', { name: '整套导出 PNG', exact: true }).click();
   await exported;
   for (const [index, file] of images.entries()) {
     assert.equal(file.suggestedFilename(), edited.cards[index].name + '.png');
     const data = await readFile(await file.path());
     assert.deepEqual([data.readUInt32BE(16), data.readUInt32BE(20)], [1394, 2031]);
   }
+  // 从外部文件批量出图不应替换正在编辑的套卡。
+  await button('批量导出').click();
+  assert.equal(await review.locator('.batch-options select').inputValue(), 'yugioh');
+  const [batchChooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    review.locator('.batch-options').getByRole('button').last().click(),
+  ]);
+  assert.ok(batchChooser.isMultiple());
+  const batch = [{ name: 'first', language: 'sc' }, { name: 'second', language: 'en' }];
+  const files = [];
+  const secondDownload = page.waitForEvent('download', file => {
+    files.push(file.suggestedFilename());
+    return files.length === 2;
+  });
+  await batchChooser.setFiles({
+    name: 'batch.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(batch)),
+  });
+  await secondDownload;
+  assert.deepEqual(files, ['first.png', 'second.png']);
+  assert.deepEqual(await readSet(), edited);
   await button('新建套卡').click();
   await review.getByRole('button', { name: '取消' }).click();
   assert.deepEqual(await readSet(), edited);
@@ -236,6 +306,11 @@ try {
   await page.keyboard.press('Escape');
   await button('单卡编辑').click();
   await checkToolbar();
+  assert.deepEqual(await readCard(), draft);
+  await button('游戏王').click();
+  assert.deepEqual(await readCard(), draft);
+  await button('重置').click();
+  assert.deepEqual(await readCard(), blueEyes);
   for (const [choice, template] of [['超速决斗', 'rush-duel'], ['2期', 'yugioh-series-2']]) {
     await button(choice).click();
     await chooseType('魔法');
@@ -251,6 +326,7 @@ try {
   await button('套卡制作').click();
   assert.deepEqual(await readSet(), edited);
   await button('单卡编辑').click();
+  assert.deepEqual(await readCard(), blueEyes);
   for (const width of [390, 768, 940, 1200]) {
     await page.setViewportSize({ width, height: 800 });
     await page.waitForFunction(() => {
@@ -274,19 +350,7 @@ try {
   assert.equal(await page.locator('.png-size').innerText(), '1394 × 2031 px');
   assert.ok(png.length > 1000000, '导出结果应包含卡图');
 
-  const original = await page.locator('#card-name').inputValue();
-  const batch = [{ name: 'first', language: 'sc' }, { name: 'second', language: 'en' }];
-  const files = [];
-  const secondDownload = page.waitForEvent('download', file => {
-    files.push(file.suggestedFilename());
-    return files.length === 2;
-  });
-  await page.locator('input[multiple]').setInputFiles({
-    name: 'batch.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(batch)),
-  });
-  await secondDownload;
-  assert.deepEqual(files, ['first.png', 'second.png']);
-  assert.equal(await page.locator('#card-name').inputValue(), original);
+  const original = blueEyes.name;
   assert.equal(queries.length, 0);
 
   const keyword = page.locator('#card-nameSearch');

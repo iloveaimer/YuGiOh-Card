@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createClassicCard } from '../../assets/demo/classic-cards.js';
+import { createClassicCard, createClassicSet } from '../../assets/demo/classic-cards.js';
 import { readCardData } from '../card-format.js';
+import { inspectCardSet } from '../card-set.js';
 import { CARD_ICONS, cardIcon } from '../card-symbols.js';
 import { fromYgocdb, fromYgoprodeck } from '../ocgData.js';
 
@@ -39,4 +40,44 @@ test('魔陷示例按卡密与数据库编号配图，不沿用青眼白龙的�
     }
   }
   assert.equal(base.atk, 3000);
+});
+
+test('经典三卡按怪兽、魔法、陷阱排列，仅魔法和陷阱依赖图源，彼此无联动', () => {
+  const base = {
+    language: 'sc', type: 'monster', image: 'blue-eyes-old.jpg', password: '89631139',
+    atkBar: true, atk: 3000, def: 2500, level: 8, attribute: 'light', arrowList: [],
+  };
+  const { title, cards } = createClassicSet(base, String);
+  assert.equal(title, '经典三卡');
+  assert.deepEqual(cards.map(({ type, name, password, image }) => [type, name, password, image]), [
+    ['monster', '青眼白龙', '89631139', 'blue-eyes-old.jpg'],
+    ['spell', '强欲之壶', '55144522', '4844'],
+    ['trap', '神圣防护罩 - 反射镜力', '44095762', '4887'],
+  ]);
+  assert.deepEqual(inspectCardSet(cards), { references: [], duplicateNames: [], duplicateCodes: [] });
+  cards[0].name = '改名';
+  cards[0].arrowList.push('↑');
+  assert.deepEqual(base.arrowList, []);
+  assert.deepEqual(cards[1].arrowList, []);
+  const restored = createClassicSet(base, String);
+  assert.equal(restored.cards[0].name, '青眼白龙');
+  assert.deepEqual(restored.cards[0].arrowList, []);
+});
+
+test('经典三卡各语言的卡名、怪兽种族与说明同步切换，未知语言回退简中', () => {
+  const base = { language: 'sc', name: '原名', monsterType: '原种族', description: '原说明' };
+  for (const [language, name, race, spell, trap] of [
+    ['sc', '青眼白龙', '龙族/通常', '强欲之壶', '神圣防护罩 - 反射镜力'],
+    ['tc', '青眼白龍', '龍族/通常', '強欲之壺', '神聖防護罩 - 反射鏡力'],
+    ['jp', '青眼の白龍', 'ドラゴン族/通常', '強欲な壺', '聖なるバリア －ミラーフォース－'],
+    ['en', 'Blue-Eyes White Dragon', 'Dragon/Normal', 'Pot of Greed', 'Mirror Force'],
+    ['kr', '푸른 눈의 백룡', '드래곤족/일반', '욕망의 항아리', '성스러운 방어막 거울의 힘'],
+    ['astral', 'ブルーアイズ・ホワイト・ドラゴン', 'ドラゴンゾク/ツウジョウ', 'ゴウヨクナツボ', 'セイナルバリア －ミラーフォース－'],
+  ]) {
+    const { cards } = createClassicSet(base, String, language);
+    assert.deepEqual(cards.map(card => card.name), [name, spell, trap]);
+    assert.deepEqual(cards.map(card => card.monsterType), [race, '', '']);
+    assert.ok(cards.every(card => card.language === language && card.description && card.description !== '原说明'));
+  }
+  assert.deepEqual(createClassicSet(base, String, 'unknown'), createClassicSet(base, String));
 });
