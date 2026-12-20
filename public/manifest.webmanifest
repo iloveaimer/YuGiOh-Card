@@ -1,13 +1,13 @@
 {
-  "name": "游戏王卡片生成器",
-  "short_name": "游戏王制卡",
-  "description": "基于 Canvas 的游戏王卡片可视化制卡器，支持卡库检索与多语言卡面",
+  "name": "卡匣 · 游戏王卡片创作工作室",
+  "short_name": "卡匣",
+  "description": "制作游戏王套卡和单卡，支持联动改名、引用校对、卡库检索与多语言卡面",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0b1727",
-  "theme_color": "#0b1727",
+  "background_color": "#edf2ef",
+  "theme_color": "#176d5b",
   "icons": [
     {
       "src": "./icon-192.png",

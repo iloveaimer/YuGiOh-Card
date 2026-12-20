@@ -1,6 +1,8 @@
 <template>
   <div
     class="yugioh-card-container"
+    :class="{ studio }"
+    :lang="uiLocale"
     @dragover="onDragOver"
     @dragleave="onDragLeave"
     @drop="onDrop"
@@ -9,8 +11,129 @@
       <el-icon :size="32"><Upload /></el-icon>
       {{ t('dropImage') }}
     </div>
+    <header class="param-header">
+      <h1 :title="t('productInfo')">
+        <img
+          src="/studio.svg"
+          width="30"
+          height="30"
+          alt=""
+        >
+        {{ t('studioName') }}
+        <span>Yu-Gi-Oh!</span>
+      </h1>
+      <div class="mode-switch">
+        <button type="button" :aria-pressed="studio" @click="switchMode(true)">
+          <el-icon><Collection /></el-icon>{{ t('setMode') }}
+        </button>
+        <button type="button" :aria-pressed="!studio" @click="switchMode(false)">
+          <el-icon><Postcard /></el-icon>{{ t('singleMode') }}
+        </button>
+      </div>
+      <div class="toolbar-spacer" />
+      <div v-if="studio" class="set-file-actions">
+        <input
+          ref="setInput"
+          type="file"
+          accept=".json,application/json"
+          hidden
+          @change="readProject"
+        >
+        <el-button
+          class="new-set"
+          :icon="DocumentAdd"
+          :aria-label="t('newSet')"
+          :title="t('newSet')"
+          @click="library.show('create')"
+        >
+          {{ t('newSet') }}
+        </el-button>
+        <el-button :icon="FolderOpened" :title="t('openSet')" @click="setInput.click()">{{ t('openSet') }}</el-button>
+        <el-button :icon="Download" :title="t('setHint')" @click="saveProject">{{ t('saveSet') }}</el-button>
+      </div>
+      <el-dropdown trigger="click" @command="onUiLangChange">
+        <el-button class="locale-button" :aria-label="t('language')" text>
+          <el-icon style="margin-right: 2px;">
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              aria-hidden="true"
+            >
+              <!-- 地球+经纬线，国际通用语言切换图标 -->
+              <circle
+                cx="12"
+                cy="12"
+                r="9"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+              <ellipse
+                cx="12"
+                cy="12"
+                rx="4"
+                ry="9"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+              <line
+                x1="3"
+                y1="12"
+                x2="21"
+                y2="12"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+              <path
+                d="M3 12 Q12 6 21 12"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+              <path
+                d="M3 12 Q12 18 21 12"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+            </svg>
+          </el-icon>
+          <span class="language-label">{{ uiLocale === 'zh-CN' ? '简体中文' : uiLocale === 'ja-JP' ? '日本語' : 'EN' }}</span>
+          <el-icon><ArrowDown /></el-icon>
+        </el-button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item command="zh-CN" :disabled="uiLocale === 'zh-CN'">简体中文</el-dropdown-item>
+            <el-dropdown-item command="en-US" :disabled="uiLocale === 'en-US'">English</el-dropdown-item>
+            <el-dropdown-item command="ja-JP" :disabled="uiLocale === 'ja-JP'">日本語</el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
+    </header>
     <div class="main-row">
-      <!-- 左侧：卡片预览 -->
+      <SetLibrary
+        v-if="studio"
+        ref="library"
+        v-model:title="setTitle"
+        :cards="setCards"
+        :active="setIndex"
+        :report="report"
+        :busy="batchLoading || exporting"
+        :can-undo="canUndo"
+        @select="selectCard"
+        @add="addCard"
+        @remove="removeCard"
+        @open="openProject"
+        @create="newSet"
+        @dismiss="pendingProject = undefined"
+        @rename="renameCard"
+        @undo="undoRename"
+        @locate="locateReference"
+        @batch="exportSet"
+      />
+      <!-- 卡面预览 -->
       <div class="card-preview">
         <div class="action-toolbar">
           <el-tooltip v-if="showCardAttr" :content="t('randomTip')" placement="bottom">
@@ -56,8 +179,11 @@
             <el-button size="small" :icon="RefreshLeft" @click="resetCard">{{ t('reset') }}</el-button>
           </el-tooltip>
         </div>
-        <div ref="preview" class="card-canvas">
-          <div ref="card" class="card-view" />
+        <div ref="preview" class="card-canvas" :aria-label="t('clickEdit')">
+          <div class="card-view">
+            <div ref="card" />
+            <CardHotspots :template-id="form.card" :data="formData" @select="editField" />
+          </div>
         </div>
         <div class="preview-toolbar">
           <el-button-group>
@@ -130,75 +256,8 @@
 
       <!-- 右侧：参数面板 -->
       <div class="param-panel" :lang="uiLocale">
-        <!-- 顶部：标题 -->
-        <div class="param-header">
-          <div class="param-header-row">
-            <h2 class="param-title"><el-icon><Postcard /></el-icon> {{ t('title') }} <span class="version-tag">v{{ version }}</span></h2>
-            <el-dropdown trigger="click" @command="onUiLangChange">
-              <el-button size="small" text>
-                <el-icon style="margin-right: 2px;">
-                  <svg
-                    viewBox="0 0 24 24"
-                    width="16"
-                    height="16"
-                    aria-hidden="true"
-                  >
-                    <!-- 地球+经纬线，国际通用语言切换图标 -->
-                    <circle
-                      cx="12"
-                      cy="12"
-                      r="9"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.5"
-                    />
-                    <ellipse
-                      cx="12"
-                      cy="12"
-                      rx="4"
-                      ry="9"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.5"
-                    />
-                    <line
-                      x1="3"
-                      y1="12"
-                      x2="21"
-                      y2="12"
-                      stroke="currentColor"
-                      stroke-width="1.5"
-                    />
-                    <path
-                      d="M3 12 Q12 6 21 12"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.5"
-                    />
-                    <path
-                      d="M3 12 Q12 18 21 12"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.5"
-                    />
-                  </svg>
-                </el-icon>
-                {{ uiLocale === 'zh-CN' ? '简体中文' : uiLocale === 'ja-JP' ? '日本語' : 'EN' }}
-                <el-icon><ArrowDown /></el-icon>
-              </el-button>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item command="zh-CN" :disabled="uiLocale === 'zh-CN'">简体中文</el-dropdown-item>
-                  <el-dropdown-item command="en-US" :disabled="uiLocale === 'en-US'">English</el-dropdown-item>
-                  <el-dropdown-item command="ja-JP" :disabled="uiLocale === 'ja-JP'">日本語</el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
-          </div>
-        </div>
-
         <!-- 顶部：卡片类型切换 -->
-        <div class="card-type-bar">
+        <div v-if="!studio" class="card-type-bar">
           <div
             v-for="opt in cardTypeOptions"
             :key="opt.value"
@@ -215,8 +274,13 @@
           </div>
         </div>
 
-        <EditorSections :key="form.card" :compact="!showCardAttr">
-          <template #basics>
+        <EditorSections
+          :key="studio ? 'studio' : form.card"
+          ref="editor"
+          :studio="studio"
+          :compact="!showCardAttr"
+        >
+          <template v-if="showCardAttr" #lookup>
             <div v-if="showCardAttr" class="field">
               <label class="field-label" for="card-password">{{ t('password') }}</label>
               <div class="password-row">
@@ -300,7 +364,18 @@
                 </button>
               </div>
             </div>
+          </template>
 
+          <template #basics>
+            <button
+              v-if="studio"
+              class="set-card-name"
+              type="button"
+              @click="library.show('rename')"
+            >
+              <strong>{{ formData.name || t('untitledCard') }}</strong>
+              <span><el-icon><Link /></el-icon>{{ t('renameCard') }}</span>
+            </button>
             <!-- 语言 -->
             <div v-if="showCardAttr" class="field">
               <label class="field-label" for="card-language">{{ t('language') }}</label>
@@ -321,7 +396,7 @@
             </div>
 
             <!-- 卡名 -->
-            <div v-if="showCardAttr" class="field">
+            <div v-if="showCardAttr && !studio" class="field">
               <label class="field-label" for="card-name">{{ t('name') }}</label>
               <el-input
                 id="card-name"
@@ -336,12 +411,22 @@
             <!-- 类型 -->
             <div v-if="showCardAttr" class="field">
               <label class="field-label">{{ t('type') }}</label>
-              <el-radio-group v-model="formData.type" :aria-label="t('type')" @change="setCardType">
+              <el-radio-group
+                v-model="formData.type"
+                class="type-buttons"
+                :aria-label="t('type')"
+                @change="setCardType"
+              >
                 <el-radio-button
                   v-for="opt in cardTypeChoices"
                   :key="opt.value"
                   :value="opt.value"
                 >
+                  <img
+                    v-if="opt.value === 'spell' || opt.value === 'trap'"
+                    :src="attributeImage(opt.value)"
+                    alt=""
+                  >
                   {{ opt.label }}
                 </el-radio-button>
               </el-radio-group>
@@ -394,27 +479,6 @@
               </el-select>
             </div>
 
-            <!-- 怪兽图标 -->
-            <div v-if="showMonsterIcon" class="field">
-              <label class="field-label" for="card-icon">{{ t('icon') }}</label>
-              <el-select
-                id="card-icon"
-                v-model="formData.icon"
-                size="default"
-                clearable
-                :placeholder="t('none')"
-                style="width: 100%"
-                @change="updateCard"
-              >
-                <el-option :label="t('equip')" value="equip" />
-                <el-option :label="t('field')" value="field" />
-                <el-option :label="t('quickPlay')" value="quick-play" />
-                <el-option :label="t('ritual')" value="ritual" />
-                <el-option :label="t('continuous')" value="continuous" />
-                <el-option :label="t('counter')" value="counter" />
-              </el-select>
-            </div>
-
             <!-- 星级 / 阶级 -->
             <div v-if="showLevel || showRank" class="field">
               <label class="field-label" for="card-level">{{ showRank ? t('rank') : t('level') }}</label>
@@ -428,25 +492,32 @@
               />
             </div>
 
-            <div v-if="showAttribute" class="field">
-              <span class="field-label">{{ t('attribute') }}</span>
-              <div class="attribute-options" role="radiogroup" :aria-label="t('attribute')">
+            <div v-if="showAttribute || showSpellTrapIcon" class="field">
+              <span class="field-label">{{ t(symbolKey) }}</span>
+              <div
+                :id="'card-' + symbolKey"
+                class="attribute-options"
+                :class="{ 'spell-trap-icons': showSpellTrapIcon }"
+                role="radiogroup"
+                :aria-label="t(symbolKey)"
+              >
                 <label
-                  v-for="opt in attributeOptions"
+                  v-for="opt in symbolOptions"
                   :key="opt.value"
                   :title="opt.label"
-                  :class="{ selected: formData.attribute === opt.value }"
+                  :class="{ selected: (formData[symbolKey] || '') === opt.value }"
                 >
                   <input
-                    v-model="formData.attribute"
+                    v-model="formData[symbolKey]"
                     type="radio"
-                    name="attribute"
+                    :name="symbolKey"
                     :aria-label="opt.label"
                     :value="opt.value"
                     @change="updateCard"
                   >
-                  <img v-if="opt.value" :src="attributeImage(opt.value)" alt="">
+                  <img v-if="opt.value" :src="showSpellTrapIcon ? spellTrapImage(opt.value) : attributeImage(opt.value)" alt="">
                   <el-icon v-else><Close /></el-icon>
+                  <small v-if="showSpellTrapIcon && uiLocale === 'zh-CN'">{{ opt.label }}</small>
                 </label>
               </div>
             </div>
@@ -780,7 +851,9 @@
                 </el-radio-button>
               </el-radio-group>
             </div>
+          </template>
 
+          <template v-if="showCardAttr" #effects>
             <!-- 灵摆描述 -->
             <div v-if="showPendulumType" class="field field-effect">
               <label class="field-label" for="card-pendulumDescription">{{ t('pendulumDesc') }}</label>
@@ -850,6 +923,20 @@
               />
             </div>
 
+            <div v-if="studio && related.length" class="reference-strip">
+              <span>{{ t('cardRefs') }}</span>
+              <button
+                v-for="item in related"
+                :key="item.index"
+                type="button"
+                @click="locateReference(item)"
+              >
+                {{ setCards[item.index].name }} ↗
+              </button>
+            </div>
+          </template>
+
+          <template v-if="showCardAttr" #typography>
             <!-- 字号 / 字重 -->
             <div class="field field-slider">
               <label class="field-label">{{ t('fontSize') }}</label>
@@ -998,8 +1085,16 @@
       </div>
     </div>
     <footer class="site-footer">
+      <button type="button" @click="credits.showModal()">{{ t('credits') }} · v{{ version }}{{ revisionTag }}</button> ·
       Powered by <a href="https://ygocdb.com/" target="_blank" rel="noopener">ygocdb.com</a> · <a href="https://ygoprodeck.com/" target="_blank" rel="noopener">ygoprodeck.com</a> · <a href="http://www.ygotoken.com/" target="_blank" rel="noopener">ygotoken.com</a> · <a href="https://github.com/iloveaimer/YuGiOh-Card" target="_blank" rel="noopener">GitHub</a>
     </footer>
+    <dialog ref="credits" class="credits" :aria-label="t('credits')">
+      <el-button :icon="Close" :aria-label="t('closePanel')" @click="credits.close()" />
+      <h2>{{ t('studioName') }} · v{{ version }}</h2>
+      <p>{{ t('productInfo') }} · <a href="https://github.com/iloveaimer/YuGiOh-Card" target="_blank" rel="noopener">iloveaimer</a></p>
+      <p>{{ t('derivedFrom') }} <a href="https://github.com/kooriookami/yugioh-card" target="_blank" rel="noopener">kooriookami/yugioh-card</a></p>
+      <pre>{{ license }}</pre>
+    </dialog>
   </div>
 </template>
 
@@ -1008,8 +1103,11 @@ import {
   ArrowDown,
   Close,
   Coin,
+  Collection,
+  DocumentAdd,
   Download,
   Files,
+  FolderOpened,
   Link,
   PictureFilled,
   Postcard,
@@ -1021,13 +1119,16 @@ import {
   ZoomIn,
   ZoomOut,
 } from '@element-plus/icons-vue';
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, shallowRef, toRaw, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, toRaw, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import { FieldCenterCard, RushDuelCard, YugiohBackCard, YugiohCard, YugiohSeries2Card } from 'yugioh-card';
+import license from '../../LICENSE?raw';
 import { version } from '../../package.json';
 import ArtworkInput from './ArtworkInput.vue';
+import CardHotspots from './CardHotspots.vue';
 import EditorSections from './EditorSections.vue';
 import EffectInput from './EffectInput.vue';
+import SetLibrary from './SetLibrary.vue';
 import { t, setLocale, useUiLocale } from '@/i18n';
 import fieldCenterDemo from '@/assets/demo/field-center-demo';
 import rushDuelDemo from '@/assets/demo/rush-duel-demo';
@@ -1046,9 +1147,16 @@ import { createCardSearch } from '@/utils/card-search';
 import { cardFileName, exportCardPng } from '@/utils/export-card';
 import { clampExportRatio } from '@/utils/export-size';
 import { RACE_MAP } from '@/utils/ocgData';
+import { createSetFile, readSetFile } from '@/utils/set-file';
+import { useCardSet } from '@/utils/use-card-set';
 
 const JsonEditorVue = defineAsyncComponent(() => import('json-editor-vue'));
+const revisionTag = import.meta.env.VITE_APP_REVISION ? ' · ' + import.meta.env.VITE_APP_REVISION.slice(0, 7) : '';
 const jsonEditorOpen = ref(false);
+const editor = ref(null);
+const credits = ref(null);
+const library = ref(null);
+const setInput = ref(null);
 
 const card = ref(null);
 const cardLeaf = shallowRef(null);
@@ -1193,7 +1301,19 @@ const statSymbols = computed(() => {
 });
 const showAtkBar = computed(() => isYugioh.value && showAttribute.value);
 const showMaximumAtk = computed(() => isRushDuel.value && showMonsterType.value);
-const showMonsterIcon = computed(() => showCardAttr.value && ['spell', 'trap'].includes(formData.type));
+const showSpellTrapIcon = computed(() => showCardAttr.value && ['spell', 'trap'].includes(formData.type));
+const symbolKey = computed(() => showSpellTrapIcon.value ? 'icon' : 'attribute');
+// 自定义卡仍可选择任意六种符号，保留原有图标取值和顺序。
+const symbolOptions = computed(() => showSpellTrapIcon.value ? [
+  { label: t('none'), value: '' },
+  { label: t('equip'), value: 'equip' },
+  { label: t('field'), value: 'field' },
+  { label: t('quickPlay'), value: 'quick-play' },
+  { label: t('ritual'), value: 'ritual' },
+  { label: t('continuous'), value: 'continuous' },
+  { label: t('counter'), value: 'counter' },
+] : attributeOptions.value);
+const spellTrapImage = icon => `${resourcePath}/${form.card}/image/icon-${icon}.png`;
 const showCopyright = computed(() => isYugioh.value || isYugiohSeries2.value);
 const showLaser = showCardAttr;
 const showLegend = isRushDuel;
@@ -1205,6 +1325,9 @@ const rarityOptions = computed(() => {
 });
 
 const attributeImage = attribute => {
+  if (isRushDuel.value || (isYugiohSeries2.value && formData.language === 'jp')) {
+    return `${resourcePath}/${form.card}/image/attribute-${attribute}${formData.language === 'jp' ? '-jp' : ''}.png`;
+  }
   const suffix = ['en', 'jp', 'kr', 'astral'].includes(formData.language) ? '-' + formData.language : '';
   return `${resourcePath}/yugioh/image/attribute-${attribute}${suffix}.png`;
 };
@@ -1235,7 +1358,7 @@ const cancelSearch = () => {
   searchSource.value = '';
 };
 
-// 参考站 3x3 格子：↖ ↑ ↗ / ← □ → / ↙ ↓ ↘，中间隐藏
+// 按连接标记在卡框上的实际方位布置八个方向。
 const arrowCells = [
   { key: 'nw', icon: true, value: 8, rotate: 315 },
   { key: 'n', icon: true, value: 1, rotate: 0 },
@@ -1367,7 +1490,7 @@ const changeLanguage = lang => {
 };
 
 onMounted(async () => {
-  changeCard(form.card);
+  mountDraft('yugioh', entries.value[setIndex.value]);
   window.addEventListener('paste', onPaste);
   window.addEventListener('keydown', onShortcut);
   previewObserver = new ResizeObserver(fitPreview);
@@ -1429,24 +1552,68 @@ const replaceForm = (data, original = '', lookupData) => {
   Object.assign(formData, data);
 };
 
-// 在当前页面保留每个模板的编辑进度。原图仅用于重新裁剪，不随 JSON 导出。
-const drafts = new Map();
-const changeCard = cardType => {
-  if (form.card === cardType && cardLeaf.value) return;
-  if (cardLeaf.value) {
-    drafts.set(form.card, { data: { ...toRaw(formData) }, original: originalArt.value, lastLookup });
-    jsonEditorOpen.value = false;
-    jsonData.value = jsonSnapshot = '';
+// 单卡的五份草稿与套卡互相独立，裁剪原图和检索上下文不写入文件。
+const readDraft = () => ({ data: { ...toRaw(formData) }, original: originalArt.value, lastLookup });
+const loadDraft = draft => {
+  replaceForm(draft.data, draft.original, draft.lastLookup);
+  updateCard();
+};
+const {
+  studio, title: setTitle, active: setIndex, cards: setCards, entries, report, canUndo,
+  select: selectCard, add: addCard, remove: removeCard, rename: renameCard, undo: undoRename,
+  leave, open: openSet, newSet, reset: resetSetCard,
+} = useCardSet(formData, readDraft, loadDraft);
+const related = computed(() => {
+  const found = new Map();
+  for (const item of report.value.references) {
+    if (item.index !== setIndex.value && item.name === formData.name?.trim() && item.status === 'matched') {
+      found.set(item.index, item);
+    }
   }
+  return [...found.values()];
+});
+
+const drafts = new Map();
+let singleTemplate = 'yugioh';
+const mountDraft = (cardType, draft) => {
+  jsonEditorOpen.value = false;
+  jsonData.value = jsonSnapshot = '';
   form.card = cardType;
   cardLeaf.value?.leafer.destroy();
   const { Card, demo } = getCardEntry(cardType);
-  const draft = drafts.get(cardType);
   replaceForm(draft?.data || demo, draft?.original, draft?.lastLookup);
-  drafts.delete(cardType);
   cardLeaf.value = new Card({ view: card.value, data: buildCardData(), resourcePath });
   resetZoom();
-  setJsonText();
+};
+const changeCard = cardType => {
+  if (studio.value || form.card === cardType) return;
+  drafts.set(form.card, readDraft());
+  mountDraft(cardType, drafts.get(cardType));
+};
+const switchMode = next => {
+  if (next === studio.value) return;
+  if (next) {
+    singleTemplate = form.card;
+    drafts.set(singleTemplate, readDraft());
+    studio.value = true;
+    mountDraft('yugioh', entries.value[setIndex.value]);
+  } else {
+    leave();
+    mountDraft(singleTemplate, drafts.get(singleTemplate));
+  }
+};
+const editField = field => {
+  if (studio.value && field === 'name') library.value.show('rename');
+  else editor.value.focusField(field);
+};
+const locateReference = async item => {
+  selectCard(item.index);
+  await nextTick();
+  const field = item.field;
+  const el = await editor.value.focusField(field);
+  if (!el) return;
+  const target = '「' + item.name + '」';
+  if (el.value.startsWith(target, item.offset)) el.setSelectionRange(item.offset, item.offset + target.length);
 };
 
 // 导入自定义字体到指定槽位（卡名 name / 正文 body / 数值 number）
@@ -1526,7 +1693,8 @@ const updateCard = () => {
 };
 
 const resetCard = () => {
-  replaceForm(getCardEntry(form.card).demo);
+  if (studio.value) resetSetCard();
+  else replaceForm(getCardEntry(form.card).demo);
   resetZoom();
   updateCard();
   ElMessage.success(t('resetSuccess'));
@@ -1553,10 +1721,23 @@ const exportImage = async () => {
   }
 };
 
-const onBatchFiles = async event => {
+async function* readBatch(files) {
+  for (const file of files) {
+    const parsed = JSON.parse(await file.text());
+    if (parsed?.format === 'yugioh-card-set') yield* readSetFile(parsed, yugiohDemo).cards;
+    else yield* Array.isArray(parsed) ? parsed : [parsed];
+  }
+}
+
+const onBatchFiles = event => {
   const files = [...event.target.files];
   event.target.value = '';
-  if (!files.length || exporting.value || batchLoading.value) return;
+  if (files.length) runBatch(readBatch(files));
+};
+
+const exportSet = () => runBatch(setCards.value.map(data => ({ ...toRaw(data) })));
+const runBatch = async items => {
+  if (exporting.value || batchLoading.value) return;
   const { Card, demo } = getCardEntry(form.card);
   const customFonts = getCustomFonts();
   const scale = exportScale.value;
@@ -1564,14 +1745,11 @@ const onBatchFiles = async event => {
   let exported = 0;
   let downscaled = false;
   try {
-    for (const file of files) {
-      const parsed = JSON.parse(await file.text());
-      for (const raw of Array.isArray(parsed) ? parsed : [parsed]) {
-        const data = { ...readCardData(raw, demo), customFonts };
-        const limited = await exportCardPng(Card, resourcePath, data, scale, `card-${exported + 1}`);
-        downscaled ||= limited;
-        exported += 1;
-      }
+    for await (const raw of items) {
+      const data = { ...readCardData(raw, demo), customFonts };
+      const limited = await exportCardPng(Card, resourcePath, data, scale, `card-${exported + 1}`);
+      downscaled ||= limited;
+      exported += 1;
     }
     if (downscaled) ElMessage.warning(t('exportImageDownscaled'));
     ElMessage.success(`${t('batchExportDone')} ${exported}`);
@@ -1584,24 +1762,53 @@ const onBatchFiles = async event => {
 };
 
 // 导出 JSON 数据
-const exportData = () => {
-  const name = cardFileName(formData.name);
-  const jsonStr = JSON.stringify(formData, null, 2);
+const downloadJson = (name, data) => {
+  const jsonStr = JSON.stringify(data, null, 2);
   const blob = new Blob([jsonStr], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${name}.json`;
+  a.download = `${cardFileName(name)}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();
   // 立即 revoke 会让部分浏览器中断下载，延后释放
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+const exportData = () => {
+  downloadJson(formData.name, formData);
   ElMessage.success(t('exportSuccess'));
+};
+
+const saveProject = () => {
+  const title = setTitle.value.trim() || t('untitledSet');
+  downloadJson(title, createSetFile(title, setCards.value));
+  ElMessage.success(t('setSaved'));
+};
+
+const pendingProject = shallowRef(null);
+const readProject = async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  try {
+    const project = readSetFile(JSON.parse(await file.text()), { ...yugiohDemo, image: '', password: '' });
+    if (!studio.value) return;
+    pendingProject.value = project;
+    library.value.show('open');
+  } catch {
+    ElMessage.error(t('setFileError'));
+  }
+};
+
+const openProject = () => {
+  openSet(pendingProject.value);
 };
 
 // 导入 JSON 数据
 const importData = () => {
+  const revision = artworkRevision.value;
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = '.json';
@@ -1610,6 +1817,8 @@ const importData = () => {
     if (!file) return;
     try {
       const parsed = JSON.parse(await file.text());
+      if (revision !== artworkRevision.value) return;
+      if (parsed?.format === 'yugioh-card-set') throw new TypeError('Expected a single card');
       replaceForm(readCardData(parsed, getCardEntry(form.card).demo));
       updateCard();
       ElMessage.success(t('importSuccess'));
@@ -1804,7 +2013,17 @@ const autoPhonetic = async () => {
 
 <style lang="scss" scoped>
 .yugioh-card-container {
-  height: 100vh;
+  --ink: #183f38;
+  --edge: #dce5df;
+  --el-color-primary: #176d5b;
+  --el-color-primary-dark-2: #125342;
+  --el-color-primary-light-3: #428c7d;
+  --el-color-primary-light-5: #74a99d;
+  --el-color-primary-light-7: #b9d8ce;
+  --el-color-primary-light-8: #d7e8e2;
+  --el-color-primary-light-9: #eff6f1;
+  --el-border-radius-base: 7px;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1822,10 +2041,11 @@ const autoPhonetic = async () => {
 // 左侧预览区。使用自动外边距，放大后左上角仍可滚动到达。
 .card-preview {
   flex: 1;
+  container-type: inline-size;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: radial-gradient(#cbd4e3 0.8px, transparent 1px) 0 0 / 18px 18px, #edf1f7;
+  background: radial-gradient(#c8d6cf 0.8px, transparent 1px) 0 0 / 18px 18px, #edf2ef;
 }
 
 .card-canvas {
@@ -1839,7 +2059,7 @@ const autoPhonetic = async () => {
     position: relative;
     margin: auto;
     flex: none;
-    box-shadow: 0 10px 22px -7px #14284655, 0 2px 5px #14284622;
+    box-shadow: 0 12px 26px -7px #172f2950, 0 2px 6px #152e2822;
     border-radius: 2%;
   }
 }
@@ -1903,39 +2123,129 @@ const autoPhonetic = async () => {
 }
 
 .param-header {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 20px;
+  background: #fcfcf9;
+  color: var(--ink);
+  border-bottom: 1px solid var(--edge);
+  h1 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 21px;
+    margin: 0;
+    letter-spacing: .5px;
+    span { padding-left: 8px; margin-left: 4px; border-left: 1px solid #b9ccc4; font: 500 14px Georgia, serif; }
+  }
+  .locale-button { padding-inline: 6px; }
+  .set-file-actions { display: flex; }
 }
 
-.param-header-row,
-.param-title {
+.mode-switch {
+  display: flex;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 10px;
+  background: #e9eeea;
+  button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 14px;
+    border-radius: 7px;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    border: 0;
+    background: transparent;
+    color: #4d645e;
+    &[aria-pressed=true] {
+      color: #125644;
+      background: #fff;
+      box-shadow: 0 1px 4px #23413422;
+      font-weight: 600;
+    }
+  }
+}
+.toolbar-spacer { flex: 1; }
+@container (max-width: 562px) {
+  .action-toolbar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 9px 10px;
+    gap: 6px;
+    .toolbar-spacer { display: none; }
+    .el-button { padding: 6px; min-height: 32px; font-size: 12px; white-space: normal; height: auto; }
+    &:has(.toolbar-spacer:first-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+}
+.studio {
+  .param-panel { border-color: var(--edge); }
+  .field:not(.field-effect) { margin-bottom: 15px; }
+  .field .field-label { color: #536964; font-size: 13px; text-align: left; }
+  .field.field-effect .field-label { text-align: left; }
+  .field-effect { border-top: 1px solid var(--edge); padding-top: 14px; }
+  .preview-toolbar { border-color: var(--edge); }
+  .set-card-name {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: transparent;
+    padding: 0;
+    margin: 0 0 20px;
+    border: none;
+    gap: 8px;
+    color: var(--ink);
+    cursor: pointer;
+    text-align: left;
+    strong { font-size: 20px; line-height: 1.35; }
+    span {
+      display: flex;
+      flex: none;
+      align-items: center;
+      padding: 7px 10px;
+      gap: 5px;
+      color: #165f50;
+      background: #e9f2ee;
+      font-size: 13px;
+      border-radius: 7px;
+    }
+    &:hover span { background: #d8ede1; }
+  }
+}
+.reference-strip {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-}
-
-.param-header-row {
-  justify-content: space-between;
-}
-
-.param-title {
-  min-height: 30px;
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: #1a2b46;
-
-  .el-icon {
-    font-size: 21px;
+  gap: 6px;
+  padding-top: 8px;
+  font-size: 12px;
+  color: #526661;
+  button {
     color: var(--el-color-primary);
+    background: #eff6f1;
+    border-radius: 5px;
+    padding: 6px;
+    border: 0;
+    cursor: pointer;
+    &:hover { text-decoration: underline; }
   }
-
-  .version-tag {
-    font-size: 11px;
-    font-weight: 400;
-    color: #687991;
-  }
+}
+.credits {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 24px;
+  width: min(90vw, 610px);
+  color: var(--ink);
+  .el-button { float: right; }
+  h2 { margin: 6px 0 20px; font-size: 19px; }
+  a { color: var(--el-color-primary); }
+  pre { white-space: pre-wrap; font: 12px/1.5 monospace; }
+  &::backdrop { background: #0b302953; }
 }
 
 // 顶部卡片类型栏
@@ -1992,7 +2302,8 @@ const autoPhonetic = async () => {
   border-top: 1px solid #e4e7ed;
   background: #fff;
 
-  a {
+  button { cursor: pointer; border: 0; background: transparent; padding: 0; font: inherit; }
+  a, button {
     color: var(--el-color-primary);
     text-decoration: none;
 
@@ -2089,6 +2400,17 @@ const autoPhonetic = async () => {
       font-size: 13px;
       white-space: normal;
     }
+  }
+  .type-buttons {
+    :deep(.el-radio-button__inner) {
+      display: flex;
+      gap: 3px;
+      padding: 5px 2px;
+      justify-content: center;
+      align-items: center;
+      min-height: 32px;
+    }
+    img { width: 18px; height: 18px; }
   }
 
   .switch-group,
@@ -2315,6 +2637,14 @@ const autoPhonetic = async () => {
     cursor: pointer;
   }
   img { width: 100%; max-width: 26px; }
+  &.spell-trap-icons {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    label { padding: 4px 1px; height: auto; min-height: 36px; }
+    img { width: 24px; height: 24px; }
+    .el-icon { height: 24px; font-size: 17px; }
+    small { margin-top: 4px; font-size: 11px; }
+    label.selected { font-weight: 600; }
+  }
 }
 
 .scale-row {
@@ -2440,6 +2770,17 @@ const autoPhonetic = async () => {
 }
 
 @media (max-width: 1050px) {
+  .param-header {
+    gap: 12px;
+    h1 span, .language-label { display: none; }
+  }
+  .studio .preview-toolbar {
+    padding: 9px;
+    gap: 5px;
+    .png-size { display: block; flex-basis: 100%; text-align: right; }
+    .export-controls { display: grid; grid-template-columns: 70px auto; }
+    .png-size { grid-area: 2 / 1 / 3 / -1; }
+  }
   .action-toolbar {
     justify-content: center;
 
@@ -2448,6 +2789,13 @@ const autoPhonetic = async () => {
 }
 
 @media (max-width: 900px) {
+  .param-header {
+    padding: 10px 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+    h1 { font-size: 18px; }
+    .mode-switch button { padding-inline: 10px; }
+  }
   .yugioh-card-container {
     height: auto;
     min-height: 100vh;
@@ -2476,6 +2824,33 @@ const autoPhonetic = async () => {
     overflow: visible;
   }
 
+}
+
+@media (max-width: 880px) {
+  .param-header {
+    .mode-switch { order: 3; width: 100%; }
+    .mode-switch button { flex: 1; justify-content: center; }
+    .set-file-actions .el-button {
+      padding: 6px;
+      margin: 0;
+      border: none;
+      background: transparent;
+      font-size: 12px;
+      color: var(--ink);
+    }
+    .locale-button { padding: 3px; }
+    .set-file-actions .new-set :deep(span) { display: none; }
+  }
+  .studio .card-canvas { height: clamp(280px, 50svh, 580px); }
+}
+@media (max-width: 520px) {
+  .param-header {
+    gap: 4px;
+    .set-file-actions .el-button:not(.new-set) :deep(.el-icon) { display: none; }
+    .set-file-actions :deep(.el-icon + span) { margin: 0; }
+    h1 { font-size: 16px; gap: 4px; }
+    h1 img { width: 24px; height: 24px; }
+  }
 }
 
 @media (max-width: 640px) {

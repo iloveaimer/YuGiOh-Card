@@ -68,6 +68,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: './',
+    define: {
+      'import.meta.env.VITE_APP_REVISION': JSON.stringify(process.env.GITHUB_SHA || ''),
+    },
     publicDir: 'public',
     plugins: [
       vue(),
