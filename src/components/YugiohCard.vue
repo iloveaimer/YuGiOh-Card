@@ -135,50 +135,6 @@
       />
       <!-- 卡面预览 -->
       <div class="card-preview">
-        <div class="action-toolbar">
-          <el-tooltip v-if="showCardAttr" :content="t('randomTip')" placement="bottom">
-            <el-button
-              size="small"
-              :icon="Coin"
-              :loading="searchSource === 'random'"
-              @click="search('random')"
-            >
-              {{ t('randomOne') }}
-            </el-button>
-          </el-tooltip>
-          <el-tooltip v-if="showCardAttr" :content="t('phoneticTip')" placement="bottom">
-            <el-button size="small" :icon="Reading" @click="autoPhonetic">{{ t('phonetic') }}</el-button>
-          </el-tooltip>
-          <div class="toolbar-spacer" />
-          <el-tooltip :content="t('importTip')" placement="bottom">
-            <el-button size="small" :icon="Upload" @click="importData">{{ t('import') }}</el-button>
-          </el-tooltip>
-          <el-tooltip :content="t('exportTip')" placement="bottom">
-            <el-button size="small" :icon="Download" @click="exportData">{{ t('export') }}</el-button>
-          </el-tooltip>
-          <el-tooltip :content="t('batchExportTip')" placement="bottom">
-            <el-button
-              size="small"
-              :icon="Files"
-              :loading="batchLoading"
-              :disabled="exporting"
-              @click="batchInput?.click()"
-            >
-              {{ t('batchExport') }}
-            </el-button>
-          </el-tooltip>
-          <input
-            ref="batchInput"
-            type="file"
-            accept="application/json"
-            multiple
-            hidden
-            @change="onBatchFiles"
-          >
-          <el-tooltip :content="t('resetTip')" placement="bottom">
-            <el-button size="small" :icon="RefreshLeft" @click="resetCard">{{ t('reset') }}</el-button>
-          </el-tooltip>
-        </div>
         <div ref="preview" class="card-canvas" :aria-label="t('clickEdit')">
           <div class="card-view">
             <div ref="card" />
@@ -186,34 +142,33 @@
           </div>
         </div>
         <div class="preview-toolbar">
-          <el-button-group>
-            <el-button
-              size="small"
-              :icon="ZoomOut"
-              :aria-label="t('zoomOut')"
-              :title="t('zoomOut')"
-              @click="adjustZoom(-0.1)"
-            />
-            <el-button
-              size="small"
-              class="zoom-text"
-              :aria-label="t('resetZoom')"
-              :title="t('resetZoom')"
-              @click="resetZoom"
-            >
-              {{ Math.round(previewScale * 100) }}%
-              <el-icon><RefreshRight /></el-icon>
-            </el-button>
-            <el-button
-              size="small"
-              :icon="ZoomIn"
-              :aria-label="t('zoomIn')"
-              :title="t('zoomIn')"
-              @click="adjustZoom(0.1)"
-            />
-          </el-button-group>
-          <div class="toolbar-spacer" />
-          <div class="export-controls">
+          <div class="zoom-controls">
+            <el-button-group>
+              <el-button
+                size="small"
+                :icon="ZoomOut"
+                :aria-label="t('zoomOut')"
+                :title="t('zoomOut')"
+                @click="adjustZoom(-0.1)"
+              />
+              <el-button
+                size="small"
+                class="zoom-text"
+                :aria-label="t('resetZoom')"
+                :title="t('resetZoom')"
+                @click="resetZoom"
+              >
+                {{ Math.round(previewScale * 100) }}%
+                <el-icon><RefreshRight /></el-icon>
+              </el-button>
+              <el-button
+                size="small"
+                :icon="ZoomIn"
+                :aria-label="t('zoomIn')"
+                :title="t('zoomIn')"
+                @click="adjustZoom(0.1)"
+              />
+            </el-button-group>
             <span
               v-if="pngSize"
               class="png-size"
@@ -224,6 +179,51 @@
               <el-icon v-if="pngSize.downscaled" :aria-label="t('exportLimit')"><Warning /></el-icon>
               {{ pngSize.width }} × {{ pngSize.height }} px
             </span>
+          </div>
+          <div class="action-toolbar" :class="{ compact: !showCardAttr }">
+            <el-tooltip v-if="showCardAttr" :content="t('randomTip')" placement="top">
+              <el-button
+                size="small"
+                :icon="Coin"
+                :loading="searchSource === 'random'"
+                @click="search('random')"
+              >
+                {{ t('randomOne') }}
+              </el-button>
+            </el-tooltip>
+            <el-tooltip v-if="showCardAttr" :content="t('phoneticTip')" placement="top">
+              <el-button size="small" :icon="Reading" @click="autoPhonetic">{{ t('phonetic') }}</el-button>
+            </el-tooltip>
+            <el-tooltip :content="t('importTip')" placement="top">
+              <el-button size="small" :icon="Upload" @click="importData">{{ t('import') }}</el-button>
+            </el-tooltip>
+            <el-tooltip :content="t('exportTip')" placement="top">
+              <el-button size="small" :icon="Download" @click="exportData">{{ t('export') }}</el-button>
+            </el-tooltip>
+            <el-tooltip :content="t('batchExportTip')" placement="top">
+              <el-button
+                size="small"
+                :icon="Files"
+                :loading="batchLoading"
+                :disabled="exporting"
+                @click="batchInput?.click()"
+              >
+                {{ t('batchExport') }}
+              </el-button>
+            </el-tooltip>
+            <input
+              ref="batchInput"
+              type="file"
+              accept="application/json"
+              multiple
+              hidden
+              @change="onBatchFiles"
+            >
+            <el-tooltip :content="t('resetTip')" placement="top">
+              <el-button size="small" :icon="RefreshLeft" @click="resetCard">{{ t('reset') }}</el-button>
+            </el-tooltip>
+          </div>
+          <div class="export-controls">
             <el-select
               v-model="exportScale"
               size="small"
@@ -2064,51 +2064,92 @@ const autoPhonetic = async () => {
   }
 }
 
-.action-toolbar,
 .preview-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   flex: none;
-  gap: 8px;
-  padding: 12px 16px;
+  gap: 6px;
+  padding: 9px 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
   background: #fff;
 
-  .toolbar-spacer {
-    flex: 1;
-  }
-
-  .el-button {
-    height: 30px;
-    margin-left: 0;
-    font-size: 13px;
-
-    :deep(.el-icon) { font-size: 15px; }
-  }
-}
-
-.action-toolbar {
-  border-bottom: 1px solid var(--el-border-color-lighter);
-}
-
-.preview-toolbar {
-  border-top: 1px solid var(--el-border-color-lighter);
-
-  .el-button-group { flex: none; }
-
+  .zoom-controls,
+  .action-toolbar,
   .export-controls {
     display: flex;
     align-items: center;
     gap: inherit;
   }
 
+  .zoom-controls {
+    margin-right: auto;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .el-button {
+    height: 30px;
+    margin-left: 0;
+    padding-inline: 7px;
+    font-size: 12px;
+
+    :deep(.el-icon) { font-size: 15px; }
+  }
+
   .zoom-text {
     font-variant-numeric: tabular-nums;
-    min-width: 74px;
-    .el-icon { margin-left: 5px; }
+    min-width: 68px;
+    .el-icon { margin-left: 4px; }
   }
 
   :deep(.el-select__wrapper) { min-height: 30px; }
+}
+
+@container (min-width: 1060px) {
+  .preview-toolbar {
+    gap: 8px;
+    padding: 12px 16px;
+    .zoom-controls { flex-direction: row; gap: 10px; }
+    .el-button { font-size: 13px; }
+  }
+}
+
+@container (max-width: 810px) {
+  .preview-toolbar {
+    padding: 9px;
+    .action-toolbar {
+      order: -1;
+      width: 100%;
+      justify-content: flex-end;
+    }
+  }
+}
+
+@container (max-width: 600px) {
+  .preview-toolbar {
+    .action-toolbar {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      &.compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .el-button {
+      padding: 6px;
+      min-height: 32px;
+      height: auto;
+      white-space: normal;
+    }
+    .png-size { font-size: 11px; }
+  }
+}
+
+@container (max-width: 355px) {
+  .preview-toolbar {
+    .el-button { padding-inline: 4px; }
+    .export-controls .el-button:not(.is-loading) :deep(.el-icon) { display: none; }
+    .export-controls .el-button:not(.is-loading) :deep(.el-icon + span) { margin-left: 0; }
+  }
 }
 
 // 右侧参数面板
@@ -2171,17 +2212,6 @@ const autoPhonetic = async () => {
   }
 }
 .toolbar-spacer { flex: 1; }
-@container (max-width: 562px) {
-  .action-toolbar {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    padding: 9px 10px;
-    gap: 6px;
-    .toolbar-spacer { display: none; }
-    .el-button { padding: 6px; min-height: 32px; font-size: 12px; white-space: normal; height: auto; }
-    &:has(.toolbar-spacer:first-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-}
 .studio {
   .param-panel { border-color: var(--edge); }
   .field:not(.field-effect) { margin-bottom: 15px; }
@@ -2774,18 +2804,6 @@ const autoPhonetic = async () => {
     gap: 12px;
     h1 span, .language-label { display: none; }
   }
-  .studio .preview-toolbar {
-    padding: 9px;
-    gap: 5px;
-    .png-size { display: block; flex-basis: 100%; text-align: right; }
-    .export-controls { display: grid; grid-template-columns: 70px auto; }
-    .png-size { grid-area: 2 / 1 / 3 / -1; }
-  }
-  .action-toolbar {
-    justify-content: center;
-
-    .toolbar-spacer { display: none; }
-  }
 }
 
 @media (max-width: 900px) {
@@ -2854,53 +2872,9 @@ const autoPhonetic = async () => {
 }
 
 @media (max-width: 640px) {
-  .preview-toolbar,
-  .action-toolbar {
-    padding: 10px;
-    gap: 6px;
-
-    .el-button {
-      padding: 6px 8px;
-      font-size: 12px;
-    }
-  }
-
-  .action-toolbar {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-
-    .el-button {
-      height: auto;
-      min-height: 32px;
-      white-space: normal;
-    }
-  }
-
   .param-header { padding: 10px 12px; }
   .card-type-item { min-width: 0; }
-
-  .preview-toolbar {
-    justify-content: space-between;
-    .toolbar-spacer { display: none; }
-    .export-controls {
-      display: grid;
-      grid-template-columns: 70px auto;
-      row-gap: 3px;
-    }
-    .png-size {
-      grid-area: 2 / 1 / 3 / -1;
-      justify-self: end;
-      font-size: 11px;
-    }
-  }
   .field .color-row { flex-wrap: wrap; }
-}
-
-@media (max-width: 355px) {
-  .preview-toolbar {
-    justify-content: center;
-    .png-size { justify-self: center; }
-  }
 }
 
 </style>
