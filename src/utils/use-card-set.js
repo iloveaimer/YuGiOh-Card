@@ -1,8 +1,18 @@
 import { computed, ref, shallowRef, toRaw } from 'vue';
 import { inspectCardSet, renameInSet } from './card-set.js';
 import { t } from '@/i18n';
+import { createClassicSet } from '@/assets/demo/classic-cards';
 import { mistHarborCards } from '@/assets/demo/mist-harbor';
 import yugiohDemo from '@/assets/demo/yugioh-demo';
+
+// 保持编辑中的连接标记与示例、重置基准相互独立。
+function copyCard(data) {
+  return { ...data, arrowList: [...data.arrowList] };
+}
+
+function createEntry(data) {
+  return { data: copyCard(data), baseline: data };
+}
 
 function blankCard(name) {
   return {
@@ -13,16 +23,17 @@ function blankCard(name) {
 }
 
 // 仅活动卡挂载画布。其他卡保存数据和本次会话独有的裁切原图、检索记录。
-export function useCardSet(formData, readDraft, loadDraft) {
+export function useCardSet(formData, readDraft, loadDraft, getImageUrl) {
+  const initial = createClassicSet(yugiohDemo, getImageUrl);
   const studio = ref(false);
-  const title = ref('雾港航线');
+  const title = ref(initial.title);
   const active = ref(0);
-  const entries = shallowRef(mistHarborCards.map(data => ({ data, baseline: data })));
+  const entries = shallowRef(initial.cards.map(createEntry));
   const cards = computed(() => entries.value.map(({ data }, i) =>
     studio.value && active.value === i ? formData : data));
   const report = computed(() => inspectCardSet(cards.value));
   const snapshot = () => entries.value.map((draft, i) =>
-    active.value === i ? { ...readDraft(), baseline: draft.baseline } : draft);
+    active.value === i ? { ...draft, ...readDraft() } : draft);
   const lastRename = shallowRef(null);
 
   function leave() {
@@ -50,7 +61,7 @@ export function useCardSet(formData, readDraft, loadDraft) {
     const next = duplicate
       ? { ...current.data, name, package: '', password: '' }
       : blankCard(name);
-    entries.value = [...snapshot(), { data: next, baseline: next, original: duplicate ? current.original : '' }];
+    entries.value = [...snapshot(), { ...createEntry(next), original: duplicate ? current.original : '' }];
     lastRename.value = null;
     show(entries.value.length - 1);
   }
@@ -63,10 +74,18 @@ export function useCardSet(formData, readDraft, loadDraft) {
   }
 
   function open(project) {
-    entries.value = project.cards.map(data => ({ data, baseline: data }));
+    entries.value = project.cards.map(createEntry);
     title.value = project.title || t('untitledSet');
     lastRename.value = null;
     show(0);
+  }
+
+  function loadClassicSet() {
+    open(createClassicSet(yugiohDemo, getImageUrl));
+  }
+
+  function loadMistHarbor() {
+    open({ title: '雾港航线', cards: mistHarborCards });
   }
 
   function newSet() {
@@ -74,7 +93,14 @@ export function useCardSet(formData, readDraft, loadDraft) {
   }
 
   function reset() {
-    loadDraft({ data: entries.value[active.value].baseline });
+    const { baseline, baselineOriginal } = entries.value[active.value];
+    loadDraft({ data: copyCard(baseline), original: baselineOriginal });
+  }
+
+  function markSaved() {
+    entries.value = snapshot().map(draft => ({
+      ...draft, baseline: copyCard(draft.data), baselineOriginal: draft.original,
+    }));
   }
 
   // 只记录改名涉及的字段。切换卡片和调整数值不影响撤销，也不会用旧快照覆盖新编辑。
@@ -107,5 +133,8 @@ export function useCardSet(formData, readDraft, loadDraft) {
     show(active.value);
   }
 
-  return { studio, title, active, entries, cards, report, canUndo, leave, select, add, remove, open, newSet, reset, rename, undo };
+  return {
+    studio, title, active, entries, cards, report, canUndo, leave, select, add, remove, open,
+    newSet, loadClassicSet, loadMistHarbor, reset, markSaved, rename, undo,
+  };
 }

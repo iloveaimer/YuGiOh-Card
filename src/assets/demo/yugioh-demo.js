@@ -1,9 +1,10 @@
-import blueEyes from '@/assets/image/blue-eyes.jpg';
+import { CLASSIC_TEXTS } from './classic-cards.js';
+import blueEyes from '@/assets/image/blue-eyes-old.jpg';
 
 export default {
   language: 'sc',
   font: '',
-  name: '青眼白龙',
+  ...CLASSIC_TEXTS.monster.sc,
   color: '',
   align: 'left',
   nameZoom: 1,
@@ -23,12 +24,10 @@ export default {
   pendulumScaleRight: null,
   pendulumDescription: '',
   pendulumDescriptionZoom: null,
-  monsterType: '龙族/通常',
   atkBar: true,
   atk: 3000,
   def: 2500,
   arrowList: [],
-  description: '以高攻击力著称的传说之龙。任何对手都能将之粉碎，其破坏力不可估量。',
   firstLineCompress: false,
   descriptionAlign: false,
   descriptionZoom: 1,

@@ -68,12 +68,11 @@
       <button
         class="batch"
         type="button"
-        :disabled="busy"
-        :aria-label="t('exportSetPng')"
-        :title="t('exportSetPng')"
-        @click="emit('batch')"
+        :aria-label="t('examples')"
+        :title="t('examples')"
+        @click="show('examples')"
       >
-        <el-icon><Files /></el-icon><span>{{ t('exportSetPng') }}</span>
+        <el-icon><Files /></el-icon><span>{{ t('examples') }}</span>
       </button>
       <small>{{ t('sessionHint') }}</small>
     </div>
@@ -143,7 +142,28 @@
         </button>
         <p class="explain">{{ t('refHint') }}</p>
       </template>
+      <template v-else-if="page === 'batch'">
+        <div class="batch-options">
+          <strong>{{ title || t('untitledSet') }} · {{ cards.length }} PNG · {{ scale }}×</strong>
+          <el-button type="primary" :disabled="busy" @click="confirm">{{ t('exportSetPng') }}</el-button>
+          <label>
+            {{ t('batchTemplate') }}
+            <select v-model="templateId">
+              <option v-for="option in templates" :key="option.value" :value="option.value">{{ option.label }}</option>
+            </select>
+          </label>
+          <el-button :disabled="busy" @click="chooseFiles">{{ t('exportFiles') }}</el-button>
+        </div>
+      </template>
+      <template v-else-if="page === 'examples'">
+        <p>{{ t('replaceSet') }}</p>
+        <div class="batch-options">
+          <el-button @click="loadExample('classic')">{{ t('classicSet') }}</el-button>
+          <el-button @click="loadExample('harbor')">{{ t('harborSet') }}</el-button>
+        </div>
+      </template>
       <template v-else-if="page">
+        <strong v-if="page === 'open' && project">{{ project.title || t('untitledSet') }} ({{ project.cards.length }})</strong>
         <p>{{ page === 'remove' ? t('confirmRemove') + '「' + cards[active].name + '」' : t('replaceSet') }}</p>
         <footer>
           <el-button @click="dialog.close()">{{ t('cropCancel') }}</el-button>
@@ -167,14 +187,21 @@ const props = defineProps({
   active: { type: Number, required: true },
   report: { type: Object, required: true },
   busy: Boolean,
+  templates: { type: Array, required: true },
+  scale: { type: Number, required: true },
+  project: Object,
   canUndo: Boolean,
 });
 const title = defineModel('title', { type: String });
-const emit = defineEmits(['select', 'add', 'rename', 'undo', 'remove', 'open', 'create', 'batch', 'locate', 'dismiss']);
+const emit = defineEmits(['select', 'add', 'rename', 'undo', 'remove', 'open', 'create', 'batch', 'files', 'classic', 'harbor', 'locate', 'dismiss']);
+const templateId = ref('yugioh');
 const strip = ref(null);
 const dialog = ref(null);
 const page = ref('');
-const titles = { review: 'checkSet', rename: 'renameCard', remove: 'removeCard', open: 'openSet', create: 'newSet' };
+const titles = {
+  review: 'checkSet', rename: 'renameCard', remove: 'removeCard', open: 'openSet',
+  create: 'newSet', batch: 'batchExport', examples: 'examples',
+};
 const dialogTitle = computed(() => page.value ? t(titles[page.value]) : '');
 const renameField = ref(null);
 const linked = ref(true);
@@ -229,6 +256,16 @@ function confirm() {
   emit(action);
 }
 
+function chooseFiles() {
+  dialog.value.close();
+  emit('files', templateId.value);
+}
+
+function loadExample(name) {
+  dialog.value.close();
+  emit(name);
+}
+
 function goTo(item) {
   dialog.value.close();
   emit('locate', item);
@@ -245,7 +282,7 @@ defineExpose({ show });
   gap: 16px;
   width: clamp(204px, 18vw, 264px);
   padding: 20px 14px 16px;
-  background: #fcfcf9;
+  background: var(--panel);
   border-right: 1px solid var(--edge);
   color: var(--ink);
   min-height: 0;
@@ -261,7 +298,7 @@ button:not(.el-button) {
   cursor: pointer;
   padding: 0;
   border-radius: 8px;
-  &:hover { background: #eaf2ee; }
+  &:hover { background: var(--el-color-primary-light-9); }
   &:disabled { cursor: not-allowed; opacity: .6; }
   .el-icon { font-size: 17px; flex: none; }
 }
@@ -287,9 +324,9 @@ button:not(.el-button) {
     line-height: 1.4;
     text-overflow: ellipsis;
     background: transparent;
-    &:hover { border-color: #9fbfb3; }
+    &:hover { border-color: var(--el-color-primary-light-5); }
   }
-  span, .el-icon { color: #647a74; font-size: 13px; }
+  span, .el-icon { color: var(--secondary-ink); font-size: 13px; }
 }
 .card-list {
   display: flex;
@@ -303,26 +340,26 @@ button:not(.el-button) {
     padding: 9px;
     gap: 11px;
     border: 1px solid transparent;
-    &[aria-current] { border-color: #87b4a3; background: #e6f2ec; color: #115c4e; }
+    &[aria-current] { border-color: var(--el-color-primary); background: var(--el-color-primary-light-9); color: var(--el-color-primary-dark-2); }
     img, > .el-icon {
       width: 46px;
       height: 46px;
       border-radius: 5px;
       object-fit: cover;
-      background: #dfe9e5;
+      background: #e1eaf6;
       flex: none;
     }
     > span { min-width: 0; }
     strong, small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     strong { font-size: 14px; font-weight: 600; }
-    small { margin-top: 6px; font-size: 11px; color: #586e6b; }
+    small { margin-top: 6px; font-size: 11px; color: var(--secondary-ink); }
   }
 }
 .card-actions {
   display: flex;
   gap: 4px;
-  button { padding: 9px; color: #33665a; justify-content: center; }
-  button.new-card { flex: 1; border: 1px dashed #b9c9c2; font-size: 13px; gap: 4px; padding-inline: 4px; }
+  button { padding: 9px; color: var(--el-color-primary-dark-2); justify-content: center; }
+  button.new-card { flex: 1; border: 1px dashed #a8bcd9; font-size: 13px; gap: 4px; padding-inline: 4px; }
   button:last-child:hover:not(:disabled) { color: #ad3628; background: #f8eeeb; }
 }
 .set-tools {
@@ -330,10 +367,29 @@ button:not(.el-button) {
   display: grid;
   gap: 6px;
   button { padding: 10px; font-size: 13px; }
-  button.review { color: #165f50; background: #e8f1ea; }
+  button.review, button.batch { color: var(--el-color-primary-dark-2); }
+  button.review { background: var(--el-color-primary-light-9); }
   .review > :last-child { margin-left: auto; }
   .issues { font-weight: 700; color: #a03822; }
-  small { font-size: 12px; line-height: 1.6; color: #61716c; padding: 4px; }
+  small { font-size: 12px; line-height: 1.6; color: var(--secondary-ink); padding: 4px; }
+}
+.batch-options {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  strong { overflow-wrap: anywhere; }
+  .el-button { margin: 0; }
+  label {
+    padding-top: 16px;
+    margin-top: 6px;
+    border-top: 1px solid var(--edge);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 14px;
+  }
+  select { padding: 6px; border: 1px solid var(--edge); border-radius: 6px; }
 }
 .set-dialog {
   width: min(448px, 94vw);
@@ -342,30 +398,30 @@ button:not(.el-button) {
   color: var(--ink);
   border: 1px solid var(--edge);
   border-radius: 15px;
-  box-shadow: 0 16px 70px #002a2438;
-  &::backdrop { background: #0a282657; }
+  box-shadow: 0 16px 70px #14284638;
+  &::backdrop { background: #14284657; }
   header, footer { display: flex; align-items: center; justify-content: space-between; }
   h2 { margin: 0; font-size: 18px; }
   p { line-height: 1.6; }
   header button { padding: 8px; }
   footer { justify-content: flex-end; margin-top: 22px; }
-  .summary { color: #1a6b5d; }
-  .explain { color: #64736e; font-size: 13px; margin: 18px 0 0; }
+  .summary { color: var(--el-color-primary-dark-2); }
+  .explain { color: var(--secondary-ink); font-size: 13px; margin: 18px 0 0; }
   .rename-field { display: grid; gap: 6px; margin: 18px 0; }
-  .rename-field input { border: 1px solid #9cb8ac; padding: 10px; border-radius: 6px; font-size: 16px; }
+  .rename-field input { border: 1px solid #a8bcd9; padding: 10px; border-radius: 6px; font-size: 16px; }
   .link-check { display: flex; gap: 7px; align-items: center; }
-  input[type=checkbox] { width: 16px; height: 16px; accent-color: #166657; }
+  input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--el-color-primary); }
   .changes { list-style: none; padding: 0; }
   .changes li, button.reference {
     padding: 12px 4px;
     border-top: 1px solid var(--edge);
     line-height: 1.5;
     text-align: left;
-    b { display: block; margin-bottom: 4px; font-size: 12px; color: #5e716b; }
-    mark { color: #105949; background: #cff4df; }
+    b { display: block; margin-bottom: 4px; font-size: 12px; color: var(--secondary-ink); }
+    mark { color: #003eb3; background: var(--el-color-primary-light-8); }
   }
   button.reference { border-radius: 0; width: 100%; justify-content: space-between; }
-  .reference small { flex: none; color: #176554; }
+  .reference small { flex: none; color: var(--el-color-primary-dark-2); }
   .attention small, .duplicate, [role=alert] { color: #a43824; }
 }
 @media (max-width: 1100px) {
@@ -404,8 +460,11 @@ button:not(.el-button) {
     justify-content: flex-end;
     margin: 0;
     button { font-size: 12px; padding: 8px 6px; gap: 4px; }
-    .batch span, small, .review > .el-icon:last-child { display: none; }
+    small, .review > .el-icon:last-child { display: none; }
   }
+}
+@media (max-width: 600px) {
+  .set-tools .batch span { display: none; }
 }
 @media (max-width: 480px) {
   .set-title span, .set-title .el-icon { display: none; }

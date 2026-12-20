@@ -10,7 +10,7 @@ const PORT = 3000;
 async function renderDemo(signal) {
   // Vite 的图片 import 是浏览器 URL，Skia 需要本地文件路径。
   const card = new YugiohCard({
-    data: { ...yugiohDemo, image: path.resolve('./src/assets/image/blue-eyes.jpg') },
+    data: { ...yugiohDemo, image: path.resolve('./src/assets/image/blue-eyes-old.jpg') },
     resourcePath: path.resolve('./src/assets/yugioh-card'),
     skia,
   });

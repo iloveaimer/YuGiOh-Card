@@ -14,7 +14,7 @@
     <header class="param-header">
       <h1 :title="t('productInfo')">
         <img
-          src="/studio.svg"
+          src="/studio.svg?v=2"
           width="30"
           height="30"
           alt=""
@@ -121,6 +121,9 @@
         :active="setIndex"
         :report="report"
         :busy="batchLoading || exporting"
+        :templates="cardTypeOptions"
+        :scale="exportScale"
+        :project="pendingProject"
         :can-undo="canUndo"
         @select="selectCard"
         @add="addCard"
@@ -132,9 +135,25 @@
         @undo="undoRename"
         @locate="locateReference"
         @batch="exportSet"
+        @files="pickBatchFiles"
+        @classic="loadClassicSet"
+        @harbor="loadMistHarbor"
       />
       <!-- 卡面预览 -->
       <div class="card-preview">
+        <div v-if="previousCard" class="restore-card" role="status">
+          <span>{{ previousCard.data.name || t('untitledCard') }}</span>
+          <el-button size="small" :icon="RefreshLeft" @click="loadDraft(previousCard)">
+            {{ t('undoReplace') }}
+          </el-button>
+          <el-button
+            size="small"
+            text
+            :icon="Close"
+            :aria-label="t('closePanel')"
+            @click="previousCard = null"
+          />
+        </div>
         <div ref="preview" class="card-canvas" :aria-label="t('clickEdit')">
           <div class="card-view">
             <div ref="card" />
@@ -180,7 +199,7 @@
               {{ pngSize.width }} × {{ pngSize.height }} px
             </span>
           </div>
-          <div class="action-toolbar" :class="{ compact: !showCardAttr }">
+          <div class="action-toolbar" :class="{ compact: !showCardAttr, single: !studio }">
             <el-tooltip v-if="showCardAttr" :content="t('randomTip')" placement="top">
               <el-button
                 size="small"
@@ -200,13 +219,13 @@
             <el-tooltip :content="t('exportTip')" placement="top">
               <el-button size="small" :icon="Download" @click="exportData">{{ t('export') }}</el-button>
             </el-tooltip>
-            <el-tooltip :content="t('batchExportTip')" placement="top">
+            <el-tooltip v-if="studio" :content="t('batchExportTip')" placement="top">
               <el-button
                 size="small"
                 :icon="Files"
                 :loading="batchLoading"
                 :disabled="exporting"
-                @click="batchInput?.click()"
+                @click="library.show('batch')"
               >
                 {{ t('batchExport') }}
               </el-button>
@@ -214,12 +233,12 @@
             <input
               ref="batchInput"
               type="file"
-              accept="application/json"
+              accept=".json,application/json"
               multiple
               hidden
               @change="onBatchFiles"
             >
-            <el-tooltip :content="t('resetTip')" placement="top">
+            <el-tooltip :content="t(studio ? 'resetSetTip' : 'resetTip')" placement="top">
               <el-button size="small" :icon="RefreshLeft" @click="resetCard">{{ t('reset') }}</el-button>
             </el-tooltip>
           </div>
@@ -440,7 +459,7 @@
                 v-model="formData.cardType"
                 size="default"
                 style="width: 100%"
-                @change="onCardTypeChange"
+                @change="updateCard"
               >
                 <el-option :label="t('normal')" value="normal" />
                 <el-option :label="t('effect')" value="effect" />
@@ -1131,7 +1150,7 @@ import EditorSections from './EditorSections.vue';
 import EffectInput from './EffectInput.vue';
 import SetLibrary from './SetLibrary.vue';
 import { t, setLocale, useUiLocale } from '@/i18n';
-import { CLASSIC_PASSWORDS, CLASSIC_TEXTS, createClassicCard } from '@/assets/demo/classic-cards';
+import { CLASSIC_PASSWORDS, CLASSIC_TEXTS } from '@/assets/demo/classic-cards';
 import fieldCenterDemo from '@/assets/demo/field-center-demo';
 import rushDuelDemo from '@/assets/demo/rush-duel-demo';
 import yugiohBackDemo from '@/assets/demo/yugioh-back-demo';
@@ -1144,7 +1163,7 @@ import {
   restoreCustomFont,
   removeCustomFont,
 } from '@/utils/customFont';
-import { readCardData } from '@/utils/card-format';
+import { readCardFile } from '@/utils/card-format';
 import { createCardSearch } from '@/utils/card-search';
 import { CARD_ICONS, cardIcon } from '@/utils/card-symbols';
 import { cardFileName, exportCardPng } from '@/utils/export-card';
@@ -1430,39 +1449,6 @@ const resetZoom = () => {
 };
 
 // 默认示例卡（青眼白龙）各语言的完整数据，切换语言时同步切换（避免中文文本用英文字体渲染乱码）
-const DEFAULT_CARD_BY_LANG = {
-  sc: {
-    name: '青眼白龙',
-    monsterType: '龙族/通常',
-    description: '以高攻击力著称的传说之龙。任何对手都能将之粉碎，其破坏力不可估量。',
-  },
-  tc: {
-    name: '青眼白龍',
-    monsterType: '龍族/通常',
-    description: '以高攻擊力著稱的傳說之龍。任何對手都能將之粉碎，其破壞力不可估量。',
-  },
-  jp: {
-    name: '青眼の白龍',
-    monsterType: 'ドラゴン族/通常',
-    description: '高い攻撃力を誇る伝説のドラゴン。どんな相手でも粉砕する、その破壊力は計り知れない。',
-  },
-  en: {
-    name: 'Blue-Eyes White Dragon',
-    monsterType: 'Dragon/Normal',
-    description: 'This legendary dragon is a powerful engine of destruction. Virtually invincible, very few have faced this awesome creature and lived to tell the tale.',
-  },
-  kr: {
-    name: '푸른 눈의 백룡',
-    monsterType: '드래곤족/일반',
-    description: '높은 공격력을 자랑하는 전설의 드래곤. 어떤 상대든 박살내는, 그 파괴력은 이루 헤아릴 수 없다.',
-  },
-  astral: {
-    name: 'ブルーアイズ・ホワイト・ドラゴン',
-    monsterType: 'ドラゴンゾク/ツウジョウ',
-    description: 'たかいこうげきりょくをほこるでんせつのドラゴン。どんなあいてでもふんさいする、そのはかいりょくははかりしれない。',
-  },
-};
-
 // 切换语言只替换上次由卡库填入且未手改的文字，保留裁剪、刻度和其他自定义项。
 let lastLookup;
 function translateFields(previous, next) {
@@ -1479,7 +1465,7 @@ const changeLanguage = lang => {
     search('language');
     return;
   }
-  const texts = CLASSIC_TEXTS[formData.type] || DEFAULT_CARD_BY_LANG;
+  const texts = CLASSIC_TEXTS[formData.type] || CLASSIC_TEXTS.monster;
   const demo = Object.values(texts).find(data =>
     data.name === formData.name || data.description === formData.description);
   if (demo && texts[lang] && password === (CLASSIC_PASSWORDS[formData.type] || getCardEntry(form.card).demo.password)) {
@@ -1553,6 +1539,13 @@ const replaceForm = (data, original = '', lookupData) => {
 
 // 单卡的五份草稿与套卡互相独立，裁剪原图和检索上下文不写入文件。
 const readDraft = () => ({ data: { ...toRaw(formData) }, original: originalArt.value, lastLookup });
+// 替换后可立即撤销。后续编辑或切换卡片时失效，避免把旧内容写入另一张卡。
+const previousCard = shallowRef(null);
+let editRevision = 0;
+watch(formData, () => {
+  editRevision++;
+  previousCard.value = null;
+}, { flush: 'sync' });
 const loadDraft = draft => {
   replaceForm(draft.data, draft.original, draft.lastLookup);
   updateCard();
@@ -1560,8 +1553,8 @@ const loadDraft = draft => {
 const {
   studio, title: setTitle, active: setIndex, cards: setCards, entries, report, canUndo,
   select: selectCard, add: addCard, remove: removeCard, rename: renameCard, undo: undoRename,
-  leave, open: openSet, newSet, reset: resetSetCard,
-} = useCardSet(formData, readDraft, loadDraft);
+  leave, open: openSet, newSet, reset: resetSetCard, markSaved, loadClassicSet, loadMistHarbor,
+} = useCardSet(formData, readDraft, loadDraft, getYgotokenImageUrl);
 const related = computed(() => {
   const found = new Map();
   for (const item of report.value.references) {
@@ -1663,37 +1656,11 @@ const setPendulumZoom = zoom => {
   onSliderInput();
 };
 
-// 单卡按模板和类型保存草稿，灵摆沿用怪兽的数据。套卡中每个条目始终对应同一张卡。
-const typeDrafts = new Map();
-const draftKey = type => form.card + '/' + (type === 'pendulum' ? 'monster' : type);
-const savePreviousType = type => {
-  if (studio.value || !showCardAttr.value || draftKey(formData.type) === draftKey(type)) return false;
-  typeDrafts.set(draftKey(formData.type), readDraft());
-  return true;
-};
-
-const singleDemo = type => {
-  const { demo } = getCardEntry(form.card);
-  return showCardAttr.value && (type === 'spell' || type === 'trap')
-    ? createClassicCard(type, formData.language, demo, getYgotokenImageUrl)
-    : demo;
-};
-
+// 切换类型沿用正在编辑的卡，不载入示例或替换卡图。
 const setCardType = type => {
-  if (savePreviousType(type)) {
-    const draft = typeDrafts.get(draftKey(type));
-    replaceForm(draft?.data || singleDemo(type), draft?.original, draft?.lastLookup);
-  }
   formData.type = type;
   formData.icon = cardIcon(type, formData.icon);
   if (formData.rare && !rarityOptions.value.includes(formData.rare)) formData.rare = '';
-  updateCard();
-};
-
-const onCardTypeChange = () => {
-  if (formData.cardType === 'link') {
-    formData.def = 0;
-  }
   updateCard();
 };
 
@@ -1713,14 +1680,21 @@ const updateCard = () => {
 };
 
 const resetCard = () => {
+  const previous = readDraft();
   if (studio.value) resetSetCard();
-  else replaceForm(singleDemo(formData.type));
+  else replaceForm(getCardEntry(form.card).demo);
+  previousCard.value = previous;
   resetZoom();
   updateCard();
   ElMessage.success(t('resetSuccess'));
 };
 
 const batchInput = ref(null);
+let batchTemplate = 'yugioh';
+const pickBatchFiles = template => {
+  batchTemplate = template;
+  batchInput.value.click();
+};
 const batchLoading = ref(false);
 const exporting = ref(false);
 
@@ -1741,33 +1715,49 @@ const exportImage = async () => {
   }
 };
 
-async function* readBatch(files) {
+const setDefaults = { ...yugiohDemo, image: '', password: '' };
+async function readBatch(files, template) {
+  const { demo } = getCardEntry(template);
+  const cards = [];
   for (const file of files) {
     const parsed = JSON.parse(await file.text());
-    if (parsed?.format === 'yugioh-card-set') yield* readSetFile(parsed, yugiohDemo).cards;
-    else yield* Array.isArray(parsed) ? parsed : [parsed];
+    if (parsed?.format === 'yugioh-card-set') {
+      if (template !== 'yugioh') throw new TypeError('Card sets require the standard template');
+      for (const data of readSetFile(parsed, setDefaults).cards) cards.push(data);
+    } else {
+      const list = Array.isArray(parsed) ? parsed : [parsed];
+      if (!list.length) throw new TypeError('Empty batch');
+      for (const data of list) cards.push(readCardFile(data, demo));
+    }
   }
+  return cards;
 }
 
 const onBatchFiles = event => {
   const files = [...event.target.files];
   event.target.value = '';
-  if (files.length) runBatch(readBatch(files));
+  if (files.length && studio.value) runBatch(() => readBatch(files, batchTemplate), batchTemplate);
 };
 
-const exportSet = () => runBatch(setCards.value.map(data => ({ ...toRaw(data) })));
-const runBatch = async items => {
+const exportSet = () => runBatch(() => setCards.value.map(data => ({ ...toRaw(data) })));
+const runBatch = async (readItems, template = 'yugioh') => {
   if (exporting.value || batchLoading.value) return;
-  const { Card, demo } = getCardEntry(form.card);
+  const { Card } = getCardEntry(template);
   const customFonts = getCustomFonts();
   const scale = exportScale.value;
   batchLoading.value = true;
   let exported = 0;
   let downscaled = false;
   try {
-    for await (const raw of items) {
-      const data = { ...readCardData(raw, demo), customFonts };
-      const limited = await exportCardPng(Card, resourcePath, data, scale, `card-${exported + 1}`);
+    // 先校验全部文件，防止坏文件造成只导出前半套。重名只改文件名，保留卡面原文。
+    const items = await readItems();
+    const used = new Set();
+    for (const raw of items) {
+      const base = cardFileName(raw.name, `card-${exported + 1}`);
+      let name = base;
+      for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base} (${n})`;
+      used.add(name.toLowerCase());
+      const limited = await exportCardPng(Card, resourcePath, { ...raw, customFonts }, scale, name);
       downscaled ||= limited;
       exported += 1;
     }
@@ -1798,27 +1788,31 @@ const downloadJson = (name, data) => {
 
 const exportData = () => {
   downloadJson(formData.name, formData);
-  ElMessage.success(t('exportSuccess'));
+  ElMessage.success({ message: t('exportSuccess'), grouping: true, duration: 1200 });
 };
 
 const saveProject = () => {
   const title = setTitle.value.trim() || t('untitledSet');
   downloadJson(title, createSetFile(title, setCards.value));
-  ElMessage.success(t('setSaved'));
+  markSaved();
+  ElMessage.success({ message: t('setSaved'), grouping: true, duration: 1200 });
 };
 
 const pendingProject = shallowRef(null);
+let projectRequest = 0;
 const readProject = async event => {
+  const request = ++projectRequest;
+  const currentLibrary = library.value;
   const file = event.target.files[0];
   event.target.value = '';
   if (!file) return;
   try {
-    const project = readSetFile(JSON.parse(await file.text()), { ...yugiohDemo, image: '', password: '' });
-    if (!studio.value) return;
+    const project = readSetFile(JSON.parse(await file.text()), setDefaults);
+    if (request !== projectRequest || !studio.value || library.value !== currentLibrary || document.querySelector('dialog[open]')) return;
     pendingProject.value = project;
     library.value.show('open');
   } catch {
-    ElMessage.error(t('setFileError'));
+    if (request === projectRequest && library.value === currentLibrary) ElMessage.error(t('setFileError'));
   }
 };
 
@@ -1827,8 +1821,10 @@ const openProject = () => {
 };
 
 // 导入 JSON 数据
+let importRequest = 0;
 const importData = () => {
-  const revision = artworkRevision.value;
+  const request = ++importRequest;
+  const revision = editRevision;
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = '.json';
@@ -1837,15 +1833,21 @@ const importData = () => {
     if (!file) return;
     try {
       const parsed = JSON.parse(await file.text());
-      if (revision !== artworkRevision.value) return;
-      if (parsed?.format === 'yugioh-card-set') throw new TypeError('Expected a single card');
-      const data = readCardData(parsed, getCardEntry(form.card).demo);
-      savePreviousType(data.type);
+      if (request !== importRequest || revision !== editRevision) return;
+      if (parsed?.format === 'yugioh-card-set' || Array.isArray(parsed)) {
+        ElMessage.warning(t('useOpenSet'));
+        return;
+      }
+      const data = readCardFile(parsed, getCardEntry(form.card).demo);
+      const previous = readDraft();
       replaceForm(data);
+      previousCard.value = previous;
       updateCard();
       ElMessage.success(t('importSuccess'));
-    } catch {
-      ElMessage.error(t('importError'));
+    } catch (error) {
+      if (request === importRequest && revision === editRevision) {
+        ElMessage.error(t(error instanceof SyntaxError ? 'importError' : 'noImport'));
+      }
     }
   };
   input.click();
@@ -1915,7 +1917,7 @@ const toggleArrow = val => {
 };
 
 // 构建 ygotoken 卡图 URL（三环境：DEV 代理 / HTTPS 用 weserv 桥接 / HTTP·EXE 直连）
-const getYgotokenImageUrl = cid => {
+function getYgotokenImageUrl(cid) {
   if (!cid) return '';
   if (import.meta.env.DEV) {
     // 开发环境：Vite 代理转发到 ygotoken，避免 CORS
@@ -1927,7 +1929,7 @@ const getYgotokenImageUrl = cid => {
   }
   // EXE（file://）或 HTTP 环境：直连 ygotoken
   return `http://www.ygotoken.com/images/webp/${cid}.webp`;
-};
+}
 
 const lookup = createCardSearch(import.meta.env.DEV
   ? '/ygotoken-api/api/cards'
@@ -1969,7 +1971,7 @@ const search = async (source, selectedPassword) => {
       return;
     }
     // 卡密、卡名、属性和卡图一起提交，避免慢响应把两次搜索的内容拼在一起。
-    savePreviousType(result.data.type);
+    const previous = readDraft();
     lastLookup = result.data;
     artworkRevision.value++;
     originalArt.value = '';
@@ -1978,6 +1980,7 @@ const search = async (source, selectedPassword) => {
       formData.pendulumDescriptionZoom = null;
     }
     Object.assign(formData, result.data, { image: getYgotokenImageUrl(result.cid) });
+    previousCard.value = previous;
     if (source === 'name') nameSearchKeyword.value = '';
     updateCard();
     if (!result.cid) ElMessage.warning(t('noImage'));
@@ -2000,8 +2003,7 @@ watch(() => jsonData.value, newVal => {
   // 否则每次输入都会 delete + assign 重建整个 formData，触发全量重算并打断输入框状态
   if (!jsonEditorOpen.value || newVal === jsonSnapshot) return;
   try {
-    const data = readCardData(JSON.parse(newVal), getCardEntry(form.card).demo);
-    savePreviousType(data.type);
+    const data = readCardFile(JSON.parse(newVal), getCardEntry(form.card).demo);
     replaceForm(data, data.image === formData.image ? originalArt.value : '', lastLookup);
     cardLeaf.value?.setData(buildCardData());
   } catch {
@@ -2013,7 +2015,10 @@ watch(() => jsonData.value, newVal => {
 // 读音来自常用词表与常用汉字表，专有名词仍需人工核对。
 const PHONETIC_FIELDS = ['name', 'effect', 'description', 'pendulumDescription'];
 const autoPhonetic = async () => {
+  const revision = editRevision;
   const { hasRuby, toRubyText } = await import('@/utils/ruby');
+  if (editRevision !== revision) return;
+  const previous = readDraft();
   let changed = 0;
   PHONETIC_FIELDS.forEach(key => {
     const raw = formData[key];
@@ -2031,21 +2036,13 @@ const autoPhonetic = async () => {
     return;
   }
   updateCard();
+  previousCard.value = previous;
   ElMessage.success(t('phoneticApplied'));
 };
 </script>
 
 <style lang="scss" scoped>
 .yugioh-card-container {
-  --ink: #183f38;
-  --edge: #dce5df;
-  --el-color-primary: #176d5b;
-  --el-color-primary-dark-2: #125342;
-  --el-color-primary-light-3: #428c7d;
-  --el-color-primary-light-5: #74a99d;
-  --el-color-primary-light-7: #b9d8ce;
-  --el-color-primary-light-8: #d7e8e2;
-  --el-color-primary-light-9: #eff6f1;
   --el-border-radius-base: 7px;
   height: 100dvh;
   display: flex;
@@ -2069,7 +2066,19 @@ const autoPhonetic = async () => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: radial-gradient(#c8d6cf 0.8px, transparent 1px) 0 0 / 18px 18px, #edf2ef;
+  background: radial-gradient(#c6d5e8 0.8px, transparent 1px) 0 0 / 18px 18px, #f0f5fc;
+}
+
+.restore-card {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 12px;
+  background: var(--el-color-primary-light-9);
+  font-size: 13px;
+  span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .el-button { margin: 0; }
 }
 
 .card-canvas {
@@ -2083,7 +2092,7 @@ const autoPhonetic = async () => {
     position: relative;
     margin: auto;
     flex: none;
-    box-shadow: 0 12px 26px -7px #172f2950, 0 2px 6px #152e2822;
+    box-shadow: 0 12px 26px -7px #14284650, 0 2px 6px #14284622;
     border-radius: 2%;
   }
 }
@@ -2156,7 +2165,6 @@ const autoPhonetic = async () => {
     .action-toolbar {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      &.compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     .el-button {
       padding: 6px;
@@ -2165,6 +2173,18 @@ const autoPhonetic = async () => {
       white-space: normal;
     }
     .png-size { font-size: 11px; }
+  }
+}
+
+@container (400px < width <= 600px) {
+  .preview-toolbar .action-toolbar.single:not(.compact) {
+    grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 400px) {
+  .preview-toolbar .action-toolbar.single:not(.compact) .el-button:nth-of-type(4) {
+    grid-column: 2;
   }
 }
 
@@ -2193,7 +2213,7 @@ const autoPhonetic = async () => {
   align-items: center;
   gap: 18px;
   padding: 12px 20px;
-  background: #fcfcf9;
+  background: var(--panel);
   color: var(--ink);
   border-bottom: 1px solid var(--edge);
   h1 {
@@ -2203,7 +2223,7 @@ const autoPhonetic = async () => {
     font-size: 21px;
     margin: 0;
     letter-spacing: .5px;
-    span { padding-left: 8px; margin-left: 4px; border-left: 1px solid #b9ccc4; font: 500 14px Georgia, serif; }
+    span { padding-left: 8px; margin-left: 4px; border-left: 1px solid var(--edge); font: 500 14px Georgia, serif; }
   }
   .locale-button { padding-inline: 6px; }
   .set-file-actions { display: flex; }
@@ -2214,7 +2234,7 @@ const autoPhonetic = async () => {
   padding: 3px;
   gap: 3px;
   border-radius: 10px;
-  background: #e9eeea;
+  background: #e8eef8;
   button {
     display: flex;
     align-items: center;
@@ -2226,11 +2246,11 @@ const autoPhonetic = async () => {
     cursor: pointer;
     border: 0;
     background: transparent;
-    color: #4d645e;
+    color: var(--secondary-ink);
     &[aria-pressed=true] {
-      color: #125644;
+      color: var(--el-color-primary-dark-2);
       background: #fff;
-      box-shadow: 0 1px 4px #23413422;
+      box-shadow: 0 1px 4px #153d7422;
       font-weight: 600;
     }
   }
@@ -2239,7 +2259,7 @@ const autoPhonetic = async () => {
 .studio {
   .param-panel { border-color: var(--edge); }
   .field:not(.field-effect) { margin-bottom: 15px; }
-  .field .field-label { color: #536964; font-size: 13px; text-align: left; }
+  .field .field-label { color: var(--secondary-ink); font-size: 13px; text-align: left; }
   .field.field-effect .field-label { text-align: left; }
   .field-effect { border-top: 1px solid var(--edge); padding-top: 14px; }
   .preview-toolbar { border-color: var(--edge); }
@@ -2263,12 +2283,12 @@ const autoPhonetic = async () => {
       align-items: center;
       padding: 7px 10px;
       gap: 5px;
-      color: #165f50;
-      background: #e9f2ee;
+      color: var(--el-color-primary-dark-2);
+      background: var(--el-color-primary-light-9);
       font-size: 13px;
       border-radius: 7px;
     }
-    &:hover span { background: #d8ede1; }
+    &:hover span { background: var(--el-color-primary-light-8); }
   }
 }
 .reference-strip {
@@ -2278,10 +2298,10 @@ const autoPhonetic = async () => {
   gap: 6px;
   padding-top: 8px;
   font-size: 12px;
-  color: #526661;
+  color: var(--secondary-ink);
   button {
-    color: var(--el-color-primary);
-    background: #eff6f1;
+    color: var(--el-color-primary-dark-2);
+    background: var(--el-color-primary-light-9);
     border-radius: 5px;
     padding: 6px;
     border: 0;
@@ -2297,9 +2317,9 @@ const autoPhonetic = async () => {
   color: var(--ink);
   .el-button { float: right; }
   h2 { margin: 6px 0 20px; font-size: 19px; }
-  a { color: var(--el-color-primary); }
+  a { color: var(--el-color-primary-dark-2); }
   pre { white-space: pre-wrap; font: 12px/1.5 monospace; }
-  &::backdrop { background: #0b302953; }
+  &::backdrop { background: #14284653; }
 }
 
 // 顶部卡片类型栏
@@ -2322,12 +2342,12 @@ const autoPhonetic = async () => {
     font-weight: 500;
 
     &:hover {
-      color: var(--el-color-primary);
+      color: var(--el-color-primary-dark-2);
       background: var(--el-color-primary-light-9);
     }
 
     &.active {
-      background: var(--el-color-primary);
+      background: var(--action-blue);
       color: #fff;
       box-shadow: 0 2px 4px var(--el-color-primary-light-7);
       font-weight: 600;
@@ -2358,7 +2378,7 @@ const autoPhonetic = async () => {
 
   button { cursor: pointer; border: 0; background: transparent; padding: 0; font: inherit; }
   a, button {
-    color: var(--el-color-primary);
+    color: var(--el-color-primary-dark-2);
     text-decoration: none;
 
     &:hover { text-decoration: underline; }
@@ -2767,13 +2787,13 @@ const autoPhonetic = async () => {
     background: #f5f7fa;
 
     &:hover {
-      color: var(--el-color-primary);
-      border-color: #c6e2ff;
+      color: var(--el-color-primary-dark-2);
+      border-color: var(--el-color-primary-light-8);
     }
 
     &.active {
       color: #fff;
-      background: var(--el-color-primary);
+      background: var(--action-blue);
       border-color: var(--el-color-primary);
     }
 
@@ -2802,7 +2822,7 @@ const autoPhonetic = async () => {
     user-select: none;
 
     &:hover {
-      color: var(--el-color-primary);
+      color: var(--el-color-primary-dark-2);
     }
   }
 }
