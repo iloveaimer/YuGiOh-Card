@@ -77,7 +77,7 @@ function insert(symbol) {
 
 .symbols button:hover,
 .symbols button:focus-visible {
-  color: var(--el-color-primary);
+  color: var(--el-color-primary-dark-2);
   background: var(--el-color-primary-light-9);
 }
 </style>

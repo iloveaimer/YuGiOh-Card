@@ -140,7 +140,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', trackSection));
     .el-icon { font-size: 16px; }
     &:hover { background: var(--el-color-primary-light-9); }
     &[aria-current] {
-      color: var(--el-color-primary);
+      color: var(--el-color-primary-dark-2);
       font-weight: 600;
       border-color: currentColor;
     }
@@ -161,8 +161,8 @@ onBeforeUnmount(() => window.removeEventListener('scroll', trackSection));
   border-color: var(--edge);
   button {
     height: 50px;
-    color: #526661;
-    &[aria-current] { background: #f0f7f3; }
+    color: var(--secondary-ink);
+    &[aria-current] { background: var(--el-color-primary-light-9); }
   }
   & + .form-scroll section { border: 0; margin: 0; padding-top: 20px; }
 }
@@ -170,7 +170,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', trackSection));
 .lookup {
   border-top: 1px solid var(--edge);
   margin-top: 18px;
-  summary { cursor: pointer; padding: 14px 0; color: #24584c; font-weight: 500; font-size: 13px; }
+  summary { cursor: pointer; padding: 14px 0; color: var(--el-color-primary-dark-2); font-weight: 500; font-size: 13px; }
 }
 
 section {

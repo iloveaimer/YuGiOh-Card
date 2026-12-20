@@ -125,12 +125,12 @@ const zones = computed(() => {
     gap: 4px;
     padding: 4px 8px;
     border-radius: 6px;
-    background: #07584e;
+    background: var(--el-color-primary-dark-2);
     color: white;
     font: 500 12px/1.3 system-ui, sans-serif;
     white-space: nowrap;
     pointer-events: none;
-    box-shadow: 0 2px 6px #0e332940;
+    box-shadow: 0 2px 6px #14284640;
 
     &::after { content: attr(data-label); }
   }
@@ -147,10 +147,10 @@ const zones = computed(() => {
 
   @mixin highlight {
     z-index: 1;
-    outline: 2px solid #0d8876;
+    outline: 2px solid var(--el-color-primary);
     outline-offset: -2px;
-    box-shadow: inset 0 0 0 3px #effffa;
-    background: #4cdac31a;
+    box-shadow: inset 0 0 0 3px #f0f7ff;
+    background: #1677ff1a;
 
     span { display: inline-flex; }
   }

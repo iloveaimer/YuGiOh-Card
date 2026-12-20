@@ -1,5 +1,19 @@
 :root {
   --default-font-family: Inter, 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', '微软雅黑', Arial, sans-serif;
+  // 在根节点定义主题，挂到 body 上的菜单、下拉列表与工作台保持一致。
+  --el-color-primary: #1677ff;
+  --el-color-primary-dark-2: #0958d9;
+  --el-color-primary-light-3: #4096ff;
+  --el-color-primary-light-5: #69b1ff;
+  --el-color-primary-light-7: #91caff;
+  --el-color-primary-light-8: #bae0ff;
+  --el-color-primary-light-9: #e6f4ff;
+  --ink: #1f3453;
+  --secondary-ink: #536681;
+  --edge: #dde5f0;
+  --panel: #f8faff;
+  // 白色小字使用稍深的蓝底，以保证 4.5:1 以上的对比度。
+  --action-blue: #136dec;
   --primary-color: var(--el-color-primary);
   --success-color: var(--el-color-success);
   --warning-color: var(--el-color-warning);
