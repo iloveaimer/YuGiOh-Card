@@ -1,7 +1,7 @@
 <h1 align="center">カード工房 · YuGiOh-Card</h1>
 
 <p align="center">
-  <a href="./README.md">简体中文</a> · <a href="./README.en.md">English</a> · <strong>日本語</strong>
+  <small><a href="./README.md">简体中文</a> · <a href="./README.en.md">English</a> · <strong>日本語</strong></small>
 </p>
 
 <p align="center">
@@ -10,10 +10,6 @@
 </p>
 
 <p align="center">LeaferJS と Canvas で遊戯王カードを描画するツール。</p>
-
-<p align="center">
-  <a href="#オンラインで作成">オンラインで作成</a> · <a href="#機能">機能</a> · <a href="#使い方">使い方</a> · <a href="#ショートカット">キー</a> · <a href="#データ提供と謝辞">謝辞</a> · <a href="#開発環境">開発</a> · <a href="#描画例">描画例</a> · <a href="#テンプレート別の引数">引数</a> · <a href="#ライセンス">ライセンス</a>
-</p>
 
 <p align="center">
   <img src="guides/studio.ja.png" alt="セット制作の初期画面。青眼の白龍、強欲の壺、聖なるバリア －ミラーフォース－のうち、青眼の白龍を選択した状態">
@@ -94,6 +90,8 @@ Windows x64 版は、インストール不要の **Portable** とインストー
 macOS では `Ctrl` を `⌘` に置き換えてください。各テンプレートとセットには、それぞれ最大 40 回分の操作履歴が残ります。文字入力中は入力欄の履歴が優先されます。
 
 ## データ提供と謝辞
+
+プロジェクト名の「卡匣」は、『遊☆戯☆王デュエルモンスターズGX』の主人公・遊城十代の決めゼリフ「ガッチャ」の音訳です。
 
 | データ | 提供元 |
 | :---: | :---: |

@@ -1,7 +1,7 @@
 <h1 align="center">YuGiOh-Card</h1>
 
 <p align="center">
-  <a href="./README.md">简体中文</a> · <strong>English</strong> · <a href="./README.ja.md">日本語</a>
+  <small><a href="./README.md">简体中文</a> · <strong>English</strong> · <a href="./README.ja.md">日本語</a></small>
 </p>
 
 <p align="center">
@@ -10,10 +10,6 @@
 </p>
 
 <p align="center">A Yu-Gi-Oh! card rendering tool built on LeaferJS and Canvas.</p>
-
-<p align="center">
-  <a href="#open-editor">Open editor</a> · <a href="#features">Features</a> · <a href="#getting-started">Guide</a> · <a href="#shortcuts">Keys</a> · <a href="#credits">Credits</a> · <a href="#development">Dev</a> · <a href="#rendering">Examples</a> · <a href="#template-reference">API</a> · <a href="#license">License</a>
-</p>
 
 <p align="center">
   <img src="guides/studio.en.png" alt="Card set with Blue-Eyes White Dragon selected, Pot of Greed and Mirror Force in the list, and editing controls on the right">
@@ -94,6 +90,8 @@ Drafts save automatically. After a reload, choose **Resume editing** to recover 
 Use `⌘` instead of `Ctrl` on macOS. Each template and the set keep separate histories of up to 40 steps. Text fields use their own undo and redo while you type.
 
 ## Credits
+
+The name "卡匣" (kǎxiá) is a homophone of "Gatcha", Jaden Yuki's catchphrase in Yu-Gi-Oh! GX.
 
 | Data | Source |
 | :---: | :---: |

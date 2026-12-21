@@ -1,7 +1,7 @@
 <h1 align="center">卡匣 · YuGiOh-Card</h1>
 
 <p align="center">
-  <strong>简体中文</strong> · <a href="./README.en.md">English</a> · <a href="./README.ja.md">日本語</a>
+  <small><strong>简体中文</strong> · <a href="./README.en.md">English</a> · <a href="./README.ja.md">日本語</a></small>
 </p>
 
 <p align="center">
@@ -10,10 +10,6 @@
 </p>
 
 <p align="center">一个基于 LeaferJS、使用 Canvas 渲染游戏王卡片的工具</p>
-
-<p align="center">
-  <a href="#在线制卡">在线制卡</a> · <a href="#功能">功能</a> · <a href="#使用指南">使用指南</a> · <a href="#快捷键">快捷键</a> · <a href="#数据与致谢">致谢</a> · <a href="#本地开发">开发</a> · <a href="#渲染示例">示例</a> · <a href="#模板参数">参数</a> · <a href="#许可证">许可</a>
-</p>
 
 <p align="center">
   <img src="guides/studio.png" alt="套卡制作的默认界面，左侧列出青眼白龙、强欲之壶和神圣防护罩 - 反射镜力，中间预览青眼白龙，右侧编辑卡面">
@@ -91,6 +87,8 @@ Windows x64 共两个版本， **Portable** 版可以直接运行，**Setup** �
 macOS 用 `⌘` 代替 `Ctrl`。每种单卡模板和整套卡各有独立的历史记录，最多可撤销 40 步。光标在输入框里时，撤销和重做只影响框内的文字。
 
 ## 数据与致谢
+
+项目名「卡匣」谐音自《游戏王 GX》主角游城十代的口头禅「ガッチャ」。
 
 |                 数据                 |                   来源                   |
 | :----------------------------------: | :--------------------------------------: |
