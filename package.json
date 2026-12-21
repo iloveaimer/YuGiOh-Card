@@ -34,7 +34,7 @@
     "canvas"
   ],
   "author": "iloveaimer",
-  "license": "ISC",
+  "license": "AGPL-3.0-only",
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",
     "css-line-break": "^2.1.0",
