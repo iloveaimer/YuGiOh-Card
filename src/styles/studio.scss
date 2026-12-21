@@ -1,0 +1,60 @@
+// 浮层和挂到 body 的下拉菜单跟随同一个文档主题，不对卡片画布使用滤镜。
+html:root.dark {
+  --ink: #e6edf8;
+  --secondary-ink: #b1bed2;
+  --edge: #354155;
+  --panel: #151a23;
+  --el-bg-color: #1b222e;
+  --el-bg-color-page: #10141b;
+  --el-bg-color-overlay: #202937;
+  --el-border-color: #48556a;
+  --el-border-color-light: #394557;
+  --el-border-color-lighter: #354155;
+  --el-fill-color-light: #242e3e;
+  --el-fill-color-blank: #1b222e;
+  --el-text-color-primary: var(--ink);
+  --el-text-color-regular: #d2ddef;
+  --el-text-color-secondary: var(--secondary-ink);
+  --el-text-color-placeholder: #9cacc4;
+  --main-color: var(--ink);
+  color-scheme: dark;
+
+  body, .yugioh-card-container { background: var(--el-bg-color-page); }
+  .card-preview { background: radial-gradient(#293244 .8px, transparent 1px) 0 0 / 18px 18px, #10141b; }
+  dialog, .preview-toolbar, .param-panel, .section-nav, .site-footer, .matches-list button {
+    background-color: var(--el-bg-color);
+    border-color: var(--edge);
+  }
+  .mode-switch, .card-type-bar, .matches-header, .custom-font-row .custom-font-name, .crop-stage,
+  .card-list button.card-entry :is(img, .el-icon), .arrow-grid .arrow-cell:not(.active) {
+    background-color: var(--el-fill-color-light);
+    border-color: var(--edge);
+  }
+  .mode-switch button[aria-pressed=true] { background: var(--el-bg-color-page); }
+  .card-type-bar .card-type-item:not(.active, :hover), .site-footer, .section-nav button:not([aria-current], .to-preview),
+  .field .field-label, .field .color-row .color-tip, .field.field-slider .slider-wrap .slider-val, .png-size,
+  .attribute-options label:not(.selected, :hover), .matches-list button span, .custom-font-row .custom-font-label,
+  .custom-font-row .custom-font-name, .custom-font-hint, .json-section summary, .arrow-cell:not(.active) {
+    color: var(--secondary-ink);
+  }
+  .png-size.limited { color: #ffcb82; }
+  .form-scroll h3, .crop-dialog h2, .matches-header, .matches-list button { color: var(--ink); }
+  .form-scroll { scrollbar-color: var(--el-border-color) transparent; }
+  .json-section, .card-actions button.new-card, .set-dialog .rename-field input { border-color: var(--edge); }
+  .set-tools .issues, .set-dialog :is(.attention small, .duplicate, [role=alert]) { color: #ffac99; }
+  .set-dialog .changes mark { color: var(--el-color-primary-dark-2); }
+  .drop-overlay { background: var(--el-color-primary-light-9); }
+  .card-hotspots span { background: var(--action-blue); }
+  .card-canvas::-webkit-scrollbar-thumb { background: var(--el-border-color); }
+}
+
+.el-message.gotcha-toast {
+  min-width: 0;
+  padding: 10px 18px;
+  background: var(--action-blue);
+  border: none;
+  border-radius: 18px;
+  box-shadow: 0 6px 18px #101a302d;
+  .el-message__content { font-weight: 700; color: white; font-size: 16px; }
+  .el-message__icon { display: none; }
+}

@@ -1,4 +1,8 @@
 @use "variable" as *;
+@use "studio";
+
+// 短提示会覆盖顶部工具栏，不应拦截撤销、重做或切换模式。
+.el-message:not(.is-closable) { pointer-events: none; }
 
 .el-button:not(.el-button--primary, .el-button--danger) {
   --el-button-hover-text-color: var(--el-color-primary-dark-2);
@@ -7,8 +11,10 @@
 .el-button--primary {
   --el-button-bg-color: var(--action-blue);
   --el-button-border-color: var(--action-blue);
-  --el-button-hover-bg-color: var(--el-color-primary-dark-2);
-  --el-button-hover-border-color: var(--el-color-primary-dark-2);
+  --el-button-hover-bg-color: var(--action-hover, var(--el-color-primary-dark-2));
+  --el-button-hover-border-color: var(--action-hover, var(--el-color-primary-dark-2));
+  --el-button-active-bg-color: var(--action-hover, var(--el-color-primary-dark-2));
+  --el-button-active-border-color: var(--action-hover, var(--el-color-primary-dark-2));
 }
 
 .el-radio-button {

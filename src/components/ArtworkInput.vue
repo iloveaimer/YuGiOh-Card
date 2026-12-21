@@ -35,6 +35,7 @@
         :aspect="aspect"
         @apply="applyCrop"
       />
+      <ArtworkCompare v-if="image" :image="image" :original="original" />
       <el-button
         v-if="original"
         size="small"
@@ -68,6 +69,7 @@
 import { Close, Link, Picture, Upload } from '@element-plus/icons-vue';
 import { onBeforeUnmount, ref } from 'vue';
 import { ElMessage } from 'element-plus';
+import ArtworkCompare from './ArtworkCompare.vue';
 import ArtworkCrop from './ArtworkCrop.vue';
 import { t } from '@/i18n';
 
@@ -154,9 +156,9 @@ onBeforeUnmount(() => { request++; });
   display: grid;
   place-items: center;
   min-height: 82px;
-  background: #f5f7fa;
+  background: var(--el-fill-color-light);
   color: var(--el-text-color-placeholder);
-  border: 1px dashed #c5d1e1;
+  border: 1px dashed var(--el-border-color-darker);
   border-radius: 8px;
   overflow: hidden;
 }
@@ -172,7 +174,7 @@ onBeforeUnmount(() => { request++; });
 }
 .artwork-input p {
   margin: 6px 0 12px;
-  color: #63718a;
+  color: var(--secondary-ink);
   font-size: 12px;
   line-height: 1.5;
 }
