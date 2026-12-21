@@ -1,158 +1,213 @@
-<h1 align="center">🎉 遊戯王カード - YuGiOh-Card 🎉</h1>
-
-<div align="center">
-  <p><a href="./README.md">简体中文</a> | <a href="./README.en.md">English</a> | 日本語</p>
-</div>
+<h1 align="center">カード工房 · YuGiOh-Card</h1>
 
 <p align="center">
-  <a href="https://www.npmjs.org/package/yugioh-card">
-    <img src="https://img.shields.io/npm/v/yugioh-card.svg">
-  </a>
-  <a href="https://www.npmjs.org/package/yugioh-card">
-    <img src="https://img.shields.io/npm/dt/yugioh-card.svg">
-  </a>
-  <a href="LICENSE">
-    <img src="https://img.shields.io/badge/License-MIT-yellow.svg">
-  </a>
+  <a href="./README.md">简体中文</a> · <a href="./README.en.md">English</a> · <strong>日本語</strong>
 </p>
-
-<p align="center">Canvasベースの遊戯王カードメーカー。OCGカード検索、ランダム生成、高画質カード画像、デスクトップEXE対応</p>
 
 <p align="center">
-  <img src="src/assets/image/banner.jpg">
+  <a href="https://www.npmjs.com/package/yugioh-card"><img src="https://img.shields.io/npm/v/yugioh-card" alt="npm"></a>
+  <a href="https://github.com/iloveaimer/YuGiOh-Card/actions/workflows/deploy-pages.yml"><img src="https://github.com/iloveaimer/YuGiOh-Card/actions/workflows/deploy-pages.yml/badge.svg" alt="deploy"></a>
 </p>
 
-## カード工房
+<p align="center">LeaferJS と Canvas で遊戯王カードを描画するツール。</p>
 
-カード工房は**単体編集**で開きます。全5種類のテンプレートがあり、初期カードは初期イラストの「青眼の白龍」です。カードの種類を変えても、カード名・効果・イラスト・攻守の数値は保持されます。ページを再読み込みするまで、テンプレートごとに下書きが残ります。
+<p align="center">
+  <a href="#オンラインで作成">オンラインで作成</a> · <a href="#機能">機能</a> · <a href="#使い方">使い方</a> · <a href="#ショートカット">キー</a> · <a href="#データ提供と謝辞">謝辞</a> · <a href="#開発環境">開発</a> · <a href="#描画例">描画例</a> · <a href="#テンプレート別の引数">引数</a> · <a href="#ライセンス">ライセンス</a>
+</p>
 
-プレビュー右下にランダム選択、ふりがな、読み込み、書き出し、リセット、出力倍率、画像出力をまとめました。リセット、検索、ランダム選択、ふりがな、読み込みの直後は、次の編集やカードの切り替えを行う前に**置き換えを元に戻す**を押すと直前の状態に戻せます。
+<p align="center">
+  <img src="guides/studio.ja.png" alt="セット制作の初期画面。青眼の白龍、強欲の壺、聖なるバリア －ミラーフォース－のうち、青眼の白龍を選択した状態">
+</p>
 
-**セット制作**では「青眼の白龍」「強欲な壺」「聖なるバリア －ミラーフォース－」が最初に表示されます。後の2枚のイラストはオンラインで読み込みます。一括出力はセット制作で使えます。セット全体をPNGで出力するか、テンプレートを選んで外部JSONファイルから出力できます。**サンプルセット**から「霧港航路」を選ぶと、カード名の一括変更を試せます。
+## オンラインで作成
 
-- **カード名変更**で、サンプルの「雾港灯塔」を「雾港长明灯」に変えてみましょう。**参照箇所も更新**にチェックを入れ、変更箇所を確認してから**変更を適用**を押します。その後にカードを追加・削除したり、変更された項目を再編集したりしていなければ、**名前を戻す**で直前の変更を取り消せます。
-- **セットを校正**でカード名とカード番号の重複を確認できます。効果・P効果のテキストでは「」内のカード名のみを完全一致で照合します。**セット外**の参照はシリーズ名や別のカードを指す場合があります。該当する行を選ぶと原文を確認できます。
-- **セットを保存**でセット全体をJSONファイルとしてダウンロードします。**セットを開く**では標準テンプレートのカードを配列にしたJSONも読み込めます。**下書きは自動保存されません。** ページの再読み込みや移動、別のセットを開く前に保存してください。
+[https://iloveaimer.github.io/YuGiOh-Card/](https://iloveaimer.github.io/YuGiOh-Card/)
 
-## ✨ 主な機能
+Windows x64 版は [リリースページ](https://github.com/iloveaimer/YuGiOh-Card/releases/latest) から取得できます。変更点は [更新履歴](CHANGELOG.md) を参照してください。
 
-| 機能 | 説明 |
-| ---- | ---- |
-| 🔍 **OCGカード検索** | パスワードまたはカード名で検索し、複数の候補から訳名とパスワードで選択できます。 |
-| 🗂️ **編集項目** | 単体編集では基本・画像・テキスト・装飾に直接移動できます。テンプレートごとに編集中の内容を保持します。再読み込み前にJSONを保存してください。 |
-| 🎲 **ランダムカード** | 全カードデータベースからランダムに実在カードを取得 |
-| 🌐 **多言語カード名** | YGOPro / 公式簡体字 / Master Duel / NWBBS / CNOCG |
-| 🖼️ **画像調整** | 画像をドロップするか入力欄の外で貼り付け、枠に合わせて移動・拡大・切り抜きができます。JSONには適用後の画像のみを保存します。 |
-| ✍️ **効果テキスト** | カーソル位置に①や●を挿入し、選択範囲を「」で囲めます。左右のPスケールとP効果の文字サイズも個別に設定できます。 |
-| 🎨 **フルカスタマイズ** | カード名の色/グラデーション、種別/属性/レベル/攻守、リンクマーカー、ホログラム、レアリティ |
-| 🖋️ **マルチフォント** | 簡体字/繁体字/日本語/英語 20以上内蔵フォント + カスタムフォントインポート（woff2/ttf/otf） |
-| 📦 **出力** | JSONの入出力と Ctrl / ⌘ + S でのPNG出力に対応。倍率は0.5～5倍で、キャンバスの上限を考慮した出力サイズを表示します。 |
-| 🖥️ **デスクトップアプリ** | Windows EXE、スタンドアロン動作 |
+## 機能
 
-> **カードデータソース**
->
-> | データ | ソース |
-> | ---- | ---- |
-> | カード情報と翻訳（中国語/日本語/韓国語） | [ygocdb.com](https://ygocdb.com/) |
-> | 英語カード名/説明/種族 | [ygoprodeck.com](https://ygoprodeck.com/) |
-> | カード画像（1200×1200 WebP、全言語） | [ygotoken.com](http://www.ygotoken.com/) |
+| 機能 | 内容 |
+| :---: | :---: |
+| 5 種類のテンプレート | 遊戯王、ラッシュデュエル、カード裏面、フィールドセンター、シリーズ 2 |
+| カード検索 | カード名・パスコードで検索、ランダム 1 枚、5 種類の名称（YGOPro、簡体字公式、Master Duel、NWBBS、CNOCG） |
+| セット制作 | ドラッグで並べ替え、番号とレアリティの一括設定、連動リネーム、セット全体のチェック |
+| 一括出力 | カード順に PNG 出力または ZIP 化、A4 は 1 ページ 9 枚で裁断線を追加可能 |
+| 文字組み | 日本語ルビ、記号挿入、左右のペンデュラムスケールとペンデュラム効果の個別サイズ |
+| カード装飾 | カード名のグラデーション、属性、レベル、攻守、リンクマーカー、偽造防止マーク、レアリティ |
+| フォント | 20 種類以上を内蔵。TTF、OTF、WOFF、WOFF2 の読み込みに対応 |
+| 下書きとライブラリ | 下書きの自動保存、分類・お気に入り・直近 6 バージョンを備えた個人ライブラリ |
+| デスクトップとライブラリ | Windows のポータブル版とインストーラー版。npm ライブラリとしてブラウザーや Node.js でも描画可能 |
 
-現在5種類のカードに対応：
+## 使い方
 
-- 1️⃣ 遊戯王OCG
-- 2️⃣ ラッシュデュエル
-- 3️⃣ カード裏面
-- 4️⃣ フィールドセンターカード
-- 5️⃣ 遊戯王 第2期
+Windows x64 版は、インストール不要の **Portable** とインストーラー付きの **Setup** から選べます。
 
-## 🫡 謝辞
+### 単体編集
+
+最初に表示されるのは初期イラストの「青眼の白龍」です。プレビューのカード名や効果文をクリックすると、対応する入力欄に移動します。モンスター・魔法・罠・ペンデュラムを切り替えても、編集中の内容は残ります。
+
+テンプレートは遊戯王OCG、ラッシュデュエル、カード裏面、フィールドセンターカード、第2期の 5 種類です。遊戯王OCG で **セットに追加** を選ぶと、編集中のカードがセットにコピーされます。元のカードとコピーは別々に編集できます。
+
+### その他の編集機能
+
+| 機能 | 内容 |
+| :---: | :---: |
+| **カード検索** | カード名やパスワードで検索したり、ランダムに 1 枚選んだりできます。 |
+| **中国語のカード名** | YGOPro、公式簡体字、Master Duel、NWBBS、CNOCG から選べます。 |
+| **イラスト** | ドロップや貼り付けで取り込み、位置や大きさを調整して切り抜けます。別の画像との比較もできます。 |
+| **テキスト** | ふりがな、①や●の挿入、かぎ括弧の追加に対応。左右の P スケールと P 効果の文字サイズを個別に調整できます。 |
+| **カードの装飾** | カード名の色やグラデーション、リンクマーカー、ホログラム、レアリティなどを変更できます。 |
+| **フォント** | 20 種類以上のフォントを収録。TTF、OTF、WOFF、WOFF2 の読み込みにも対応しています。 |
+| **PNG 出力** | キャンバスの上限の範囲内で 0.5～5 倍を選べます。 |
+| **工房の設定** | テーマカラーとライト・ダーク・システム連動を選べます。画像出力時の「ガッチャ！」もオフにできます。 |
+
+### セット制作
+
+初期セットは「青眼の白龍」「強欲な壺」「聖なるバリア －ミラーフォース－」の 3 枚です。魔法・罠の 2 枚はイラストをオンラインで読み込みます。
+
+| 操作 | 内容 |
+| :---: | :---: |
+| **セット一覧** | ドラッグで並べ替え、選んだカードに連番を振ります。フォントやレアリティもまとめて変更できます。 |
+| **カード名変更** | ほかのカードの効果文で、かぎ括弧内のカード名が完全に一致する箇所を確認し、まとめて書き換えます。 |
+| **セットを校正** | カード名や番号の重複、参照先、文字量、イラストの解像度を確認します。 |
+| **一括書き出し** | セット順に PNG を出力し、ZIP にまとめられます。外部の JSON ファイルからも出力できます。 |
+| **A4 印刷 / PDF** | **一括書き出し** から開きます。1 枚 59 × 86 mm、1 ページ最大 9 枚。トンボも付けられます。 |
+
+印刷するときは **実際のサイズ（100%）** を選び、ヘッダーとフッターをオフにしてください。
+
+### 下書きとバックアップ
+
+編集中の下書きは自動保存されます。再読み込み後は **前回の編集を再開** で下書きを開けます。**マイライブラリ** ではタイトルや分類での検索、お気に入りへの登録、複製ができます。作品ごとに手動で保存した直近 6 版を開けます。
+
+> **端末を変える前に JSON でバックアップしてください。** 下書きと作品は使用中のブラウザーまたはアプリ内に保存されます。単体なら **エクスポート**、セットなら **セットを保存** を選びます。切り抜き前の画像や追加フォントは別途保管してください。
+
+## ショートカット
+
+| キー | 単体編集 | セット制作 |
+| :---: | :---: | :---: |
+| `Ctrl + S` | 現在のカードを PNG で保存 | セットを JSON で保存 |
+| `Ctrl + Shift + S` | 現在のカードを PNG で保存 | 現在のカードを PNG で保存 |
+| `Ctrl + Z` | 元に戻す | セットの変更を元に戻す |
+| `Ctrl + Shift + Z` | やり直す | セットの変更をやり直す |
+
+macOS では `Ctrl` を `⌘` に置き換えてください。各テンプレートとセットには、それぞれ最大 40 回分の操作履歴が残ります。文字入力中は入力欄の履歴が優先されます。
+
+## データ提供と謝辞
+
+| データ | 提供元 |
+| :---: | :---: |
+| カード情報と訳名（中国語・日本語・韓国語） | [ygocdb.com](https://ygocdb.com/) |
+| 英語のカード名・テキスト・種族 | [ygoprodeck.com](https://ygoprodeck.com/) |
+| イラスト（1200 × 1200、WebP、全言語共通） | [ygotoken.com](http://www.ygotoken.com/) |
+
+### 謝辞
 
 - [LeaferJS](https://www.leaferjs.com/) - 強力なグラフィックレンダリング
 - [白羽幸鳥](https://tieba.baidu.com/home/main?id=tb.1.d6c63ffd.3YV5T6Q9Z7uIeVVhPlo8hg%3Ft%3D1654573649) - 高画質カードテンプレート
 - [kooriookami/yugioh-card](https://github.com/kooriookami/yugioh-card) - 本プロジェクトのベース
 - [遊戲王卡製造機](https://github.com/linziyou0601/yugioh-card-maker)、[YGO Carder](https://github.com/lauqerm/ygocarder) の編集操作を参考にしました。
 
-## 🚩 オンラインデモ
+## 開発環境
 
-[オンラインデモ](https://iloveaimer.github.io/YuGiOh-Card/)
+**Node.js 22 以上** と **pnpm 10.32.1** を用意し、リポジトリのルートで実行します。
 
-## ⚡ クイックスタート
-
-開発環境: Node.js 22+、pnpm。
-
-`pnpm add yugioh-card`
-
-### リポジトリ開発
-
-```bash
-pnpm install
-pnpm dev            # Web開発
-pnpm dev:electron   # Electronデスクトップアプリ
-pnpm build:exe      # Windows EXEビルド → release/
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-### ブラウザ
+| コマンド | 用途 |
+| :---: | :---: |
+| `pnpm dev:electron` | Electron 版を起動 |
+| `pnpm test` | 単体テストを実行 |
+| `pnpm build` | Web 版を `docs/` に出力 |
+| `pnpm build:exe` | Windows 上でインストーラーとポータブル版を `release/` に出力 |
+| `pnpm build:lib` | 描画ライブラリを `dist/` に出力 |
+
+## 描画例
+
+[yugioh-card · npm](https://www.npmjs.com/package/yugioh-card)
+
+どちらの例も初期イラストの「青眼の白龍」を使います。カード枠やフォント、画像のパスは[描画ガイド](guides/rendering.ja.md)で確認できます。
+
+### ブラウザーで青眼の白龍を描画する
+
+別のプロジェクトで使う場合は `pnpm add yugioh-card` で描画ライブラリをインストールします。`src/assets/yugioh-card` ディレクトリと `src/assets/image/blue-eyes-old.jpg` を公開ディレクトリ直下にコピーし、ページに `<div id="card"></div>` を置いてください。
 
 ```js
 import { YugiohCard } from 'yugioh-card';
 
 const card = new YugiohCard({
-  view: 'xxx', // divコンテナ
+  view: document.querySelector('#card'),
+  resourcePath: '/yugioh-card',
   data: {
-    /* パラメータはData属性を参照 */
+    language: 'jp',
+    name: '青眼の白龍',
+    image: '/blue-eyes-old.jpg',
+    attribute: 'light',
+    level: 8,
+    monsterType: 'ドラゴン族/通常',
+    description: '高い攻撃力を誇る伝説のドラゴン。どんな相手でも粉砕する、その破壊力は計り知れない。',
+    atk: 3000,
+    def: 2500,
+    password: '89631139',
   },
-  resourcePath: 'xxx', // 静的リソースパス、src/assets/yugioh-card をプロジェクトにコピー
 });
-// エクスポート: card.leafer.export('xxx.png', { screenshot: true, pixelRatio: devicePixelRatio, scale: 3 });
+
+await card.fontReady;
+await card.leafer.export('blue-eyes.png', { screenshot: true });
 ```
 
-### Node.js
+### Node.js で PNG を保存する
 
-Node.js 22以上が必要です。
+このリポジトリでは、`pnpm dev:node` で [サンプルサーバー](https://github.com/iloveaimer/YuGiOh-Card/blob/main/src/server.js) が起動します。[プレビュー](http://localhost:3000/) または [PNG 画像](http://localhost:3000/card.png) を開いて確認できます。生成した画像はメモリに保持され、`HEAD` リクエストと `ETag` を使った条件付きリクエストに対応しています。
 
-`pnpm add skia-canvas@2`
-
-リポジトリのルートで `pnpm dev:node` を実行すると、[プレビュー](http://localhost:3000/) と [PNG 画像](http://localhost:3000/card.png) を開けます。生成した画像はメモリに保持され、`HEAD` と `ETag` による条件付きリクエストに対応しています。
+PNG を 1 枚だけ保存するには、次のコードをリポジトリ直下の `render.mjs` に保存し、`node render.mjs` を実行します。この例ではリポジトリ内のカード情報とイラストを使います。別のプロジェクトで使う場合は `skia-canvas@2` もインストールし、素材のパスを変更してください。
 
 ```js
-import http from 'node:http';
-import path from 'node:path';
+import { writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import skia from 'skia-canvas';
 import { YugiohCard } from 'yugioh-card';
+import { CLASSIC_TEXTS } from './src/assets/demo/classic-cards.js';
 
 const card = new YugiohCard({
-  data: { /* パラメータは下記の Data 属性を参照 */ },
-  resourcePath: path.resolve('./src/assets/yugioh-card'),
   skia,
+  resourcePath: resolve('src/assets/yugioh-card'),
+  data: {
+    ...CLASSIC_TEXTS.monster.jp,
+    language: 'jp',
+    image: resolve('src/assets/image/blue-eyes-old.jpg'),
+    attribute: 'light',
+    level: 8,
+    atk: 3000,
+    def: 2500,
+    password: '89631139',
+  },
 });
 
-async function renderPng() {
-  try {
-    const { data, error } = await card.leafer.export('png', { screenshot: true, blob: true });
-    if (!data) throw error || new Error('PNG export failed');
-    return data;
-  } finally {
-    card.leafer.destroy();
-  }
+try {
+  await new Promise(done => card.leafer.waitViewCompleted(done));
+  const png = await card.leafer.canvas.view.toBuffer('png');
+  await writeFile('blue-eyes.png', png);
+} finally {
+  card.leafer.destroy();
 }
-
-const png = await renderPng();
-http.createServer((req, res) => {
-  res.writeHead(200, { 'Content-Type': 'image/png' });
-  res.end(png);
-}).listen(3000);
 ```
 
-## 🔎 サンプルコード
+[エディター](https://github.com/iloveaimer/YuGiOh-Card/blob/main/src/components/YugiohCard.vue) · [サンプルカード](https://github.com/iloveaimer/YuGiOh-Card/blob/main/src/assets/demo/classic-cards.js) · [画像出力](https://github.com/iloveaimer/YuGiOh-Card/blob/main/src/utils/export-card.js) · [Node.js サーバー](https://github.com/iloveaimer/YuGiOh-Card/blob/main/src/server.js)
 
-[サンプルコード](src/components/YugiohCard.vue)
+## テンプレート別の引数
 
-## 📖 Data 属性
+テンプレートを選ぶと、`data` の項目、型、指定できる値、既定値を確認できます。
 
-### 遊戯王OCG
+[遊戯王OCG](#遊戯王ocg-yugiohcard) · [ラッシュデュエル](#ラッシュデュエル-rushduelcard) · [カード裏面](#カード裏面-yugiohbackcard) · [フィールドセンターカード](#フィールドセンターカード-fieldcentercard) · [遊戯王 第2期](#遊戯王-第2期-yugiohseries2card)
+
+### 遊戯王OCG `YugiohCard`
 
 | 属性名 | 説明 | 型 | 選択肢 | 備考 | デフォルト |
-| ------ | ---- | ---- | ------ | ---- | ---------- |
+| :---: | :---: | :---: | :---: | :---: | :---: |
 | language | 言語 | enum | 'sc' / 'tc' / 'jp' / 'kr' / 'en' / 'astral' | 簡体字/繁体字/日本語/韓国語/英語/アストラル | 'sc' |
 | font | フォント | enum | '' / 'xlsj' / 'xlsf' / 'hklsw7' / 'hklsw5' / 'kt' / 'custom1' / 'custom2' / 'fzlb' / 'hktfw5' / 'dfgls4' / 'dfgls5' / 'rodin' / 'custom' | デフォルト/各種内蔵フォント/カスタム | '' |
 | name | カード名 | string | — | — | '' |
@@ -196,10 +251,10 @@ http.createServer((req, res) => {
 
 アストラル文字のフォントは主に仮名に対応しています。カード検索ではカード名の読み仮名を優先し、効果テキストは取得した原文を保持します。仮名で入力するか、`[効果(こうか)]` のように読みを指定してください。
 
-### ラッシュデュエル
+### ラッシュデュエル `RushDuelCard`
 
 | 属性名 | 説明 | 型 | 選択肢 | 備考 | デフォルト |
-| ------ | ---- | ---- | ------ | ---- | ---------- |
+| :---: | :---: | :---: | :---: | :---: | :---: |
 | language | 言語 | enum | 'sc' / 'jp' | 簡体字/日本語 | 'sc' |
 | name | カード名 | string | — | — | '' |
 | color | カード名の色 | string | — | — | '' |
@@ -226,10 +281,10 @@ http.createServer((req, res) => {
 | radius | 角丸 | boolean | — | — | true |
 | scale | 拡大率 | number | — | — | 1 |
 
-### カード裏面
+### カード裏面 `YugiohBackCard`
 
 | 属性名 | 説明 | 型 | 選択肢 | 備考 | デフォルト |
-| ------ | ---- | ---- | ------ | ---- | ---------- |
+| :---: | :---: | :---: | :---: | :---: | :---: |
 | type | 裏面タイプ | enum | 'normal' / 'tormentor' / 'sky-dragon' / 'winged-dragon' | 通常/巨神兵/天空龍/翼神龍 | 'normal' |
 | logo | ロゴ | enum | 'ocg' / 'tcg' / 'rd' | OCG/TCG/RD | 'ocg' |
 | konami | Kマーク | boolean | — | — | true |
@@ -237,19 +292,19 @@ http.createServer((req, res) => {
 | radius | 角丸 | boolean | — | — | true |
 | scale | 拡大率 | number | — | — | 1 |
 
-### フィールドセンターカード
+### フィールドセンターカード `FieldCenterCard`
 
 | 属性名 | 説明 | 型 | 選択肢 | 備考 | デフォルト |
-| ------ | ---- | ---- | ------ | ---- | ---------- |
+| :---: | :---: | :---: | :---: | :---: | :---: |
 | image | フィールド画像 | string | — | — | '' |
 | cardBack | 裏面モード | boolean | — | — | false |
 | radius | 角丸 | boolean | — | — | true |
 | scale | 拡大率 | number | — | — | 1 |
 
-### 遊戯王 第2期
+### 遊戯王 第2期 `YugiohSeries2Card`
 
 | 属性名 | 説明 | 型 | 選択肢 | 備考 | デフォルト |
-| ------ | ---- | ---- | ------ | ---- | ---------- |
+| :---: | :---: | :---: | :---: | :---: | :---: |
 | language | 言語 | enum | 'jp' | 日本語 | 'jp' |
 | font | フォント | enum | '' / 'xlsj' / 'xlsf' / 'hklsw7' / 'hklsw5' / 'kt' / 'custom1' / 'custom2' / 'fzlb' / 'hktfw5' / 'dfgls4' / 'dfgls5' / 'rodin' | デフォルト/各種内蔵フォント | '' |
 | name | カード名 | string | — | — | '' |
@@ -279,7 +334,7 @@ http.createServer((req, res) => {
 | radius | 角丸 | boolean | — | — | true |
 | scale | 拡大率 | number | — | — | 1 |
 
-## ⚖️ フォント著作権について
+## フォント著作権について
 
 本プロジェクトに内蔵されているフォントファイル（`src/assets/yugioh-card/` 以下）は複数のフォントベンダーに帰属し、**著作権および商標は各権利者に帰属**します：
 
@@ -292,3 +347,21 @@ http.createServer((req, res) => {
 - 王漢宗博士（HtWang Fonts）
 
 これらのフォントは技術デモ・学習目的のみで使用され、**本プロジェクトを通じて第三者への商用利用許諾を行うものではありません**。商用利用の際は各フォントベンダーから正式なライセンスを取得してください。権利者の方で侵害と思われる場合はご連絡ください。速やかに対応いたします。
+
+## ライセンス
+
+Copyright (C) 2023-present iloveaimer
+
+エディター本体（`packages/` とフォントを除く本リポジトリ）は [GNU AGPL v3](LICENSE) です。改変してネットワーク経由で提供する場合は、ソースの公開が必要です。
+
+`packages/` の描画ライブラリ `yugioh-card` は MIT のままです。ライセンス全文は [packages/LICENSE](packages/LICENSE) にあります。
+
+本プロジェクトは [kooriookami/yugioh-card](https://github.com/kooriookami/yugioh-card) を基に開発しています。上流由来のファイルには変更が加えられており、変更内容は Git の履歴で確認できます。これらのファイルは MIT のままで、原文は [LICENSE-MIT](LICENSE-MIT) にあります。
+
+フォントファイルは上記いずれのライセンスにも含まれません。著作権は各フォントベンダーに帰属し、商用利用には別途ライセンスが必要です。
+
+本リポジトリにコードを提出した場合、その貢献を上記のライセンスで許諾することに同意したものとみなします。
+
+---
+
+[Pages デプロイ履歴](https://github.com/iloveaimer/YuGiOh-Card/actions/workflows/deploy-pages.yml) · [AGPL-3.0 ライセンス](LICENSE) · [使い方に戻る ↑](#使い方)

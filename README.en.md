@@ -1,170 +1,210 @@
-<h1 align="center">🎉 Yu-Gi-Oh! Card - YuGiOh-Card 🎉</h1>
-
-<div align="center">
-  <p><a href="./README.md">简体中文</a> | English | <a href="./README.ja.md">日本語</a></p>
-</div>
+<h1 align="center">YuGiOh-Card</h1>
 
 <p align="center">
-  <a href="https://www.npmjs.org/package/yugioh-card">
-    <img src="https://img.shields.io/npm/v/yugioh-card.svg">
-  </a>
-  <a href="https://www.npmjs.org/package/yugioh-card">
-    <img src="https://img.shields.io/npm/dt/yugioh-card.svg">
-  </a>
-  <a href="LICENSE">
-    <img src="https://img.shields.io/badge/License-MIT-yellow.svg">
-  </a>
+  <a href="./README.md">简体中文</a> · <strong>English</strong> · <a href="./README.ja.md">日本語</a>
 </p>
-
-<p align="center">A visual Yu-Gi-Oh! card maker with Canvas rendering, OCG card search, random generation, HD artwork, and desktop EXE packaging</p>
 
 <p align="center">
-  <img src="src/assets/image/banner.jpg">
+  <a href="https://www.npmjs.com/package/yugioh-card"><img src="https://img.shields.io/npm/v/yugioh-card" alt="npm"></a>
+  <a href="https://github.com/iloveaimer/YuGiOh-Card/actions/workflows/deploy-pages.yml"><img src="https://github.com/iloveaimer/YuGiOh-Card/actions/workflows/deploy-pages.yml/badge.svg" alt="deploy"></a>
 </p>
 
-## Card Studio
+<p align="center">A Yu-Gi-Oh! card rendering tool built on LeaferJS and Canvas.</p>
 
-Card Studio opens in **Single card** mode with five templates and the original Blue-Eyes White Dragon artwork. Changing a card’s type preserves its name, effect, artwork and stats. Each template keeps a separate draft until the page reloads.
+<p align="center">
+  <a href="#open-editor">Open editor</a> · <a href="#features">Features</a> · <a href="#getting-started">Guide</a> · <a href="#shortcuts">Keys</a> · <a href="#credits">Credits</a> · <a href="#development">Dev</a> · <a href="#rendering">Examples</a> · <a href="#template-reference">API</a> · <a href="#license">License</a>
+</p>
 
-The bottom right of the preview groups random selection, phonetics, import, export, reset, image scale and PNG export. After a reset, search, random selection, phonetic conversion or import, choose **Undo replacement** before editing again or switching cards.
+<p align="center">
+  <img src="guides/studio.en.png" alt="Card set with Blue-Eyes White Dragon selected, Pot of Greed and Mirror Force in the list, and editing controls on the right">
+</p>
 
-The **Card set** tab starts with Blue-Eyes White Dragon, Pot of Greed and Mirror Force. The latter two illustrations load online. Batch export is available here for the current set or external JSON files with a choice of template. Choose **Sample sets** and **Mist Harbor** to try linked renaming.
+## Open editor
 
-- **Rename card** lets you update linked names. Try renaming the sample card 雾港灯塔 to 雾港长明灯. Select **Update references**, review the affected text, then choose **Apply rename**. **Undo rename** restores the most recent rename if you haven't added or removed cards or edited the affected fields since then.
-- **Check set** flags duplicate card names and set numbers. It matches only full names enclosed in 「」 in effect and Pendulum effect text. References marked **Outside set** may name an archetype or another card. Select a reference to review its source.
-- **Save set** downloads the entire set as JSON. **Open set** also accepts a JSON array of cards using the standard template. **Drafts are not saved automatically.** Save before refreshing, leaving the page, or opening another set.
+[https://iloveaimer.github.io/YuGiOh-Card/](https://iloveaimer.github.io/YuGiOh-Card/)
 
-## ✨ Features
+Windows x64 builds are on the [releases page](https://github.com/iloveaimer/YuGiOh-Card/releases/latest). See the [changelog](CHANGELOG.md).
 
-| Feature                   | Description                                                                            |
-| ------------------------- | -------------------------------------------------------------------------------------- |
-| 🔍 **OCG card search** | Search by passcode or name. Choose among matches by translated name and passcode. |
-| 🗂️ **Editor sections** | In Single card mode, jump to Basics, Artwork, Text or Finish. Each template keeps a draft until the page reloads. Export JSON to keep your work. |
-| 🎲 **Random Card**        | Pick a random card from the full OCG database                                          |
-| 🌐 **Multi-Locale Names** | YGOPro / Simplified Chinese / Master Duel / NWBBS / CNOCG                              |
-| 🖼️ **Artwork** | Drop a file or paste an image outside text fields. Pan and zoom to crop to the frame. JSON stores only the applied image. |
-| ✍️ **Card text** | Insert ① or ● at the cursor, wrap a selection in brackets, and adjust the right Pendulum scale and effect text size independently. |
-| 🎨 **Full Customization** | Card name color/gradient, type/attribute/level/ATK-DEF, link arrows, laser marks, rarities |
-| 🖋️ **Multi-Font**          | 20+ built-in fonts (SC/TC/JP/EN) + custom font import (woff2/ttf/otf)                  |
-| 📦 **Export** | Import or export JSON. Press Ctrl / ⌘ + S for PNG. Select 0.5× to 5× and check the displayed pixel dimensions for canvas limits. |
-| 🖥️ **Desktop App**        | Windows EXE, standalone, no browser needed                                             |
+## Features
 
-> **Data Sources**
->
-> | Data | Source |
-> | ---- | ------ |
-> | Card info & translations (Chinese / Japanese / Korean) | [ygocdb.com](https://ygocdb.com/) |
-> | English name / description / race | [ygoprodeck.com](https://ygoprodeck.com/) |
-> | Card artwork (1200×1200 WebP, all languages) | [ygotoken.com](http://www.ygotoken.com/) |
+| Capability | Details |
+| :---: | :---: |
+| Five card templates | Yu-Gi-Oh!, Rush Duel, card back, field center, and Series 2 |
+| Card lookup | Search by name or passcode, plus random card and five name sources (YGOPro, Simplified Chinese official, Master Duel, NWBBS, CNOCG) |
+| Card sets | Drag to reorder, batch numbering and rarity, linked renaming, set-wide checks |
+| Batch export | Export PNGs in card order or as a ZIP; A4 printing with 9 cards per page and optional cut marks |
+| Text layout | Japanese ruby, symbol insertion, independent left and right Pendulum scales and effect size |
+| Card styling | Name gradients, attribute, level, ATK/DEF, Link arrows, authenticity mark, rarity |
+| Fonts | 20+ built-in fonts; import TTF, OTF, WOFF, and WOFF2 |
+| Drafts and library | Auto-saved drafts; personal library with categories, favorites, and the last 6 versions |
+| Desktop and library | Portable and installer builds for Windows; also usable as an npm library in the browser or Node.js |
 
-Currently there are 5 types of cards: 🚀🚀🚀🚀🚀
+## Getting started
 
-- 1️⃣ Yu-Gi-Oh!
-- 2️⃣ Rush Duel
-- 3️⃣ Yu-Gi-Oh! Card Back
-- 4️⃣ Field Center Card
-- 5️⃣ Yu-Gi-Oh! Series 2
+On Windows x64, choose **Portable** to run the app directly or **Setup** to install it.
 
-## 🫡 Special Thanks
+### Single card
 
-- [LeaferJS](https://www.leaferjs.com/) for the powerful graphics rendering capabilities
-- [白羽幸鳥](https://tieba.baidu.com/home/main?id=tb.1.d6c63ffd.3YV5T6Q9Z7uIeVVhPlo8hg%3Ft%3D1654573649) for providing high-resolution card templates
-- [kooriookami/yugioh-card](https://github.com/kooriookami/yugioh-card) this project is forked and built upon their work
-- Editor interactions also draw on [遊戲王卡製造機](https://github.com/linziyou0601/yugioh-card-maker) / [YGO Carder](https://github.com/lauqerm/ygocarder)
+The editor opens with the original Blue-Eyes White Dragon artwork. Click the name or effect text in the preview to edit it. Switching between Monster, Spell, Trap and Pendulum keeps the artwork, text and stats you entered.
 
-## 🚩 Online Demo
+Choose from Yu-Gi-Oh!, Rush Duel, Card Back, Field Center Card and Series 2. With the standard Yu-Gi-Oh! template, **Add to set** copies the card into your current set. You can edit the original and the copy independently.
 
-> [https://iloveaimer.github.io/YuGiOh-Card/](https://iloveaimer.github.io/YuGiOh-Card/)
+### More editing tools
 
-## ⚡ Quick Start
+| Feature | What you can do |
+| :---: | :---: |
+| **Card search** | Search the OCG database by name or passcode, or choose **Random Card**. |
+| **Translations** | Choose from YGOPro, official Simplified Chinese, Master Duel, NWBBS and CNOCG names. |
+| **Artwork** | Drop or paste an image, pan, zoom, crop or compare two images side by side. |
+| **Card text** | Add furigana, insert symbols such as ① and ●, and adjust each Pendulum Scale and the Pendulum text size. |
+| **Card design** | Change name colors and gradients, attributes, levels, ATK/DEF, Link Arrows, foil stamps and rarity. |
+| **Fonts** | Choose from over 20 built-in fonts or import TTF, OTF, WOFF and WOFF2 files. |
+| **PNG size** | Choose a scale from 0.5× to 5×, subject to browser canvas limits. |
+| **Studio settings** | Pick an accent color, choose a light, dark or system theme, and toggle the “ガッチャ！” message after export. |
 
-Requirements: Node.js 22+ and pnpm.
+### Card set
 
-`pnpm add yugioh-card`
+The default set in the screenshot contains Blue-Eyes White Dragon, Pot of Greed and Mirror Force. The last two illustrations load online.
 
-### Workspace Development
+| Tool | What it does |
+| :---: | :---: |
+| **Set overview** | Drag cards to reorder them. Select several to assign consecutive numbers, change fonts or adjust rarity. |
+| **Rename card** | Preview and update exact references to a name in 「」 in other cards’ effects. |
+| **Check set** | Find duplicate names and numbers, review references and flag crowded text or low-resolution artwork. |
+| **Batch export** | Save individual PNGs or a ZIP in set order. You can also render a batch from JSON files. |
+| **A4 print / PDF** | Open from **Batch export**. Each sheet fits up to nine 59 × 86 mm cards, with optional crop marks. |
 
-```bash
-pnpm install
-pnpm dev            # Web development
-pnpm dev:electron   # Electron desktop app
-pnpm build:exe      # Package Windows EXE
+Print at **actual size (100%)** with headers and footers off.
+
+### Drafts and backups
+
+Drafts save automatically. After a reload, choose **Resume editing** to recover your draft. In **My library**, search by title or category, mark favorites, duplicate a work or open one of its six most recent saved revisions.
+
+> **Back up your work as JSON before switching devices.** Drafts and saved works stay in the current browser or desktop app. Choose **Export** for one card or **Save set** for the whole set. Keep original artwork and custom fonts separately.
+
+## Shortcuts
+
+| Keys | Single card | Card set |
+| :---: | :---: | :---: |
+| `Ctrl + S` | Export current PNG | Save set JSON |
+| `Ctrl + Shift + S` | Export current PNG | Export current PNG |
+| `Ctrl + Z` | Undo | Undo set change |
+| `Ctrl + Shift + Z` | Redo | Redo set change |
+
+Use `⌘` instead of `Ctrl` on macOS. Each template and the set keep separate histories of up to 40 steps. Text fields use their own undo and redo while you type.
+
+## Credits
+
+| Data | Source |
+| :---: | :---: |
+| Card info & translations (Chinese / Japanese / Korean) | [ygocdb.com](https://ygocdb.com/) |
+| English name / description / race | [ygoprodeck.com](https://ygoprodeck.com/) |
+| Card artwork (1200×1200 WebP, all languages) | [ygotoken.com](http://www.ygotoken.com/) |
+
+### Acknowledgments
+
+- [LeaferJS](https://www.leaferjs.com/) renders the cards on Canvas.
+- [白羽幸鳥](https://tieba.baidu.com/home/main?id=tb.1.d6c63ffd.3YV5T6Q9Z7uIeVVhPlo8hg%3Ft%3D1654573649) provided the high-resolution card templates.
+- This project is based on [kooriookami/yugioh-card](https://github.com/kooriookami/yugioh-card).
+- [遊戲王卡製造機](https://github.com/linziyou0601/yugioh-card-maker) and [YGO Carder](https://github.com/lauqerm/ygocarder) inspired parts of the editor.
+
+## Development
+
+Use **Node.js 22+** and **pnpm 10.32.1**. Run these commands from the repository root.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-#### 📦 Package Windows EXE
+| Command | Purpose |
+| :---: | :---: |
+| `pnpm dev:electron` | Start the Electron desktop app |
+| `pnpm test` | Run unit tests |
+| `pnpm build` | Build the web app in `docs/` |
+| `pnpm build:exe` | Create the installer and portable app in `release/` on Windows |
+| `pnpm build:lib` | Build the rendering library in `dist/` |
 
-```bash
-pnpm build:exe
-```
+## Rendering
 
-Outputs an NSIS installer to `release/`. Supports window memory, F12 DevTools, F5 refresh.
+[yugioh-card · npm](https://www.npmjs.com/package/yugioh-card)
 
-### Browser
+Both examples use the original Blue-Eyes White Dragon artwork. See the [rendering guide](guides/rendering.en.md) for frame, font and image paths.
+
+### Render Blue-Eyes White Dragon in the browser
+
+For a separate web project, install the renderer with `pnpm add yugioh-card`. Copy the `src/assets/yugioh-card` directory and `src/assets/image/blue-eyes-old.jpg` to your public directory. Add `<div id="card"></div>` to the page before loading the module.
 
 ```js
-// Optional: YugiohCard, RushDuelCard, YugiohBackCard, FieldCenterCard, YugiohSeries2Card
 import { YugiohCard } from 'yugioh-card';
 
 const card = new YugiohCard({
-  view: 'xxx', // div container
+  view: document.querySelector('#card'),
+  resourcePath: '/yugioh-card',
   data: {
-    ..., // see Data properties below
+    language: 'en',
+    name: 'Blue-Eyes White Dragon',
+    image: '/blue-eyes-old.jpg',
+    attribute: 'light',
+    level: 8,
+    monsterType: 'Dragon/Normal',
+    description: 'This legendary dragon is a powerful engine of destruction. Virtually invincible, very few have faced this awesome creature and lived to tell the tale.',
+    atk: 3000,
+    def: 2500,
+    password: '89631139',
   },
-  resourcePath: 'xxx', // path to static resources, copy src/assets/yugioh-card folder to your project or server
 });
 
-// Export image, for more export options refer to https://www.leaferjs.com/ui/guide/basic/export.html
-card.leafer.export('xxx.png', {
-  screenshot: true,
-  pixelRatio: devicePixelRatio,
-  scale: 3, // export resolution: 1x=1394×2031, up to 5x
-});
+await card.fontReady;
+await card.leafer.export('blue-eyes.png', { screenshot: true });
 ```
 
-### Node.js
+### Save a PNG with Node.js
 
-Before running the Node.js example, make sure your local Node.js version is 22 or higher.
+Run `pnpm dev:node` in the repository root, then open the [demo](http://localhost:3000/) or fetch the [PNG](http://localhost:3000/card.png). The server caches the image in memory and supports `HEAD` and conditional requests with `ETag`.
 
-`pnpm add skia-canvas@2`
-
-Run `pnpm dev:node` in the repository root to open the [demo](http://localhost:3000/) or fetch the [PNG](http://localhost:3000/card.png). The server caches the rendered demo in memory and supports `HEAD` and conditional requests with `ETag`.
+To write a single PNG, save the example below as `render.mjs` in the repository root and run `node render.mjs`. It uses the card text and artwork in this repository. For a separate project, install `skia-canvas@2` alongside the renderer and adjust the asset paths.
 
 ```js
-import http from 'node:http';
-import path from 'node:path';
+import { writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import skia from 'skia-canvas';
 import { YugiohCard } from 'yugioh-card';
+import { CLASSIC_TEXTS } from './src/assets/demo/classic-cards.js';
 
 const card = new YugiohCard({
-  data: { /* See Data Properties below */ },
-  resourcePath: path.resolve('./src/assets/yugioh-card'),
   skia,
+  resourcePath: resolve('src/assets/yugioh-card'),
+  data: {
+    ...CLASSIC_TEXTS.monster.en,
+    language: 'en',
+    image: resolve('src/assets/image/blue-eyes-old.jpg'),
+    attribute: 'light',
+    level: 8,
+    atk: 3000,
+    def: 2500,
+    password: '89631139',
+  },
 });
 
-async function renderPng() {
-  try {
-    const { data, error } = await card.leafer.export('png', { screenshot: true, blob: true });
-    if (!data) throw error || new Error('PNG export failed');
-    return data;
-  } finally {
-    card.leafer.destroy();
-  }
+try {
+  await new Promise(done => card.leafer.waitViewCompleted(done));
+  const png = await card.leafer.canvas.view.toBuffer('png');
+  await writeFile('blue-eyes.png', png);
+} finally {
+  card.leafer.destroy();
 }
-
-const png = await renderPng();
-http.createServer((req, res) => {
-  res.writeHead(200, { 'Content-Type': 'image/png' });
-  res.end(png);
-}).listen(3000);
 ```
 
-## 🔎 Example Code
+[Card editor](https://github.com/iloveaimer/YuGiOh-Card/blob/main/src/components/YugiohCard.vue) · [Sample cards](https://github.com/iloveaimer/YuGiOh-Card/blob/main/src/assets/demo/classic-cards.js) · [Image export](https://github.com/iloveaimer/YuGiOh-Card/blob/main/src/utils/export-card.js) · [LeaferJS export options](https://www.leaferjs.com/ui/guide/basic/export.html) · [Node.js server](https://github.com/iloveaimer/YuGiOh-Card/blob/main/src/server.js)
 
-[Example Code](src/components/YugiohCard.vue)
+## Template reference
 
-## 📖 Data Properties
+Select a template to see its `data` fields, allowed values and defaults.
 
-### Yu-Gi-Oh!
+[Yu-Gi-Oh!](#yu-gi-oh-yugiohcard) · [Rush Duel](#rush-duel-rushduelcard) · [Yu-Gi-Oh! Card Back](#yu-gi-oh-card-back-yugiohbackcard) · [Field Center Card](#field-center-card-fieldcentercard) · [Yu-Gi-Oh! Series 2](#yu-gi-oh-series-2-yugiohseries2card)
+
+### Yu-Gi-Oh! `YugiohCard`
 
 |    Property Name    |        Description        |  Type   |                                                                Options                                                                |                                      Notes                                      |      Default      |
 | :-----------------: | :-----------------------: | :-----: | :-----------------------------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------: | :---------------: |
@@ -211,7 +251,7 @@ http.createServer((req, res) => {
 
 The Astral font mainly supports Japanese kana. Card lookup uses the name reading when available and keeps the original effect text. Enter kana directly or specify a reading with `[効果(こうか)]`.
 
-### Rush Duel
+### Rush Duel `RushDuelCard`
 
 |   Property Name   |     Description     |  Type   |                                     Options                                      |                           Notes                            |  Default  |
 | :---------------: | :-----------------: | :-----: | :------------------------------------------------------------------------------: | :--------------------------------------------------------: | :-------: |
@@ -241,7 +281,7 @@ The Astral font mainly supports Japanese kana. Card lookup uses the name reading
 |      radius       |   Rounded Corners   | boolean |                                        —                                         |                             —                              |   true    |
 |       scale       |     Card Scale      | number  |                                        —                                         |                             —                              |     1     |
 
-### Yu-Gi-Oh! Card Back
+### Yu-Gi-Oh! Card Back `YugiohBackCard`
 
 | Property Name |   Description   |  Type   |                         Options                         |                      Notes                      | Default  |
 | :-----------: | :-------------: | :-----: | :-----------------------------------------------------: | :---------------------------------------------: | :------: |
@@ -252,7 +292,7 @@ The Astral font mainly supports Japanese kana. Card lookup uses the name reading
 |    radius     | Rounded Corners | boolean |                            —                            |                        —                        |   true   |
 |     scale     |   Card Scale    | number  |                            —                            |                        —                        |    1     |
 
-### Field Center Card
+### Field Center Card `FieldCenterCard`
 
 | Property Name |   Description   |  Type   | Options | Notes | Default |
 | :-----------: | :-------------: | :-----: | :-----: | :---: | :-----: |
@@ -261,7 +301,7 @@ The Astral font mainly supports Japanese kana. Card lookup uses the name reading
 |    radius     | Rounded Corners | boolean |    —    |   —   |  true   |
 |     scale     |   Card Scale    | number  |    —    |   —   |    1    |
 
-### Yu-Gi-Oh! Series 2
+### Yu-Gi-Oh! Series 2 `YugiohSeries2Card`
 
 |   Property Name   |        Description        |  Type   |                                         Options                                          |                                   Notes                                    |  Default  |
 | :---------------: | :-----------------------: | :-----: | :--------------------------------------------------------------------------------------: | :------------------------------------------------------------------------: | :-------: |
@@ -294,7 +334,7 @@ The Astral font mainly supports Japanese kana. Card lookup uses the name reading
 |      radius       |      Rounded Corners      | boolean |                                            —                                             |                                     —                                      |   true    |
 |       scale       |        Card Scale         | number  |                                            —                                             |                                     —                                      |     1     |
 
-## ⚖️ Font Copyright Notice
+## Font Copyright Notice
 
 The bundled font files (under `src/assets/yugioh-card/`) come from multiple type foundries. **All font copyrights and trademarks belong to their respective owners**, including but not limited to:
 
@@ -306,3 +346,21 @@ The bundled font files (under `src/assets/yugioh-card/`) come from multiple type
 - Dr. Hann-Tzong Wang (HtWang Fonts)
 
 These fonts are included for technical demonstration and educational purposes only, and **are not licensed for third-party commercial use** by this project. If you intend to use this project or its fonts commercially, please obtain proper licenses from the respective foundries. If you are a font copyright holder and believe this project infringes your rights, please contact us and we will remove the relevant font files immediately.
+
+## License
+
+Copyright (C) 2023-present iloveaimer
+
+The editor (everything outside `packages/` and the fonts) is licensed under the [GNU AGPL v3](LICENSE). If you modify it and offer it to others over a network, you must publish your source.
+
+The `yugioh-card` renderer under `packages/` stays MIT, see [packages/LICENSE](packages/LICENSE), so other projects can import it directly.
+
+This project is built on [kooriookami/yugioh-card](https://github.com/kooriookami/yugioh-card). Files inherited from upstream have been modified; see the Git history for the changes. Those files remain MIT, see [LICENSE-MIT](LICENSE-MIT).
+
+Font files are not covered by either license. Copyright belongs to the respective foundries; commercial use requires a separate license.
+
+By submitting code to this repository, you agree to license your contribution under the terms above.
+
+---
+
+[Pages deployments](https://github.com/iloveaimer/YuGiOh-Card/actions/workflows/deploy-pages.yml) · [AGPL-3.0 license](LICENSE) · [Back to getting started ↑](#getting-started)
