@@ -2,7 +2,7 @@
 
 # Rendering and template reference
 
-In this repository, `yugioh-card` resolves to [packages](../packages). Install the workspace dependencies, serve `src/assets/yugioh-card` at `/yugioh-card` and add `<div id="card"></div>` to the page before loading this module.
+In this repository, `yugioh-card` resolves to [packages](../packages). Install the workspace dependencies, serve `src/assets/yugioh-card` at `/yugioh-card`, serve `src/assets/image/blue-eyes-old.jpg` at `/blue-eyes-old.jpg` and add `<div id="card"></div>` to the page before loading this module.
 
 ```js
 import { YugiohCard } from 'yugioh-card';
@@ -10,11 +10,22 @@ import { YugiohCard } from 'yugioh-card';
 const card = new YugiohCard({
   view: document.querySelector('#card'),
   resourcePath: '/yugioh-card',
-  data: { language: 'en', name: 'Mist Harbor Lighthouse' },
+  data: {
+    language: 'en',
+    name: 'Blue-Eyes White Dragon',
+    image: '/blue-eyes-old.jpg',
+    attribute: 'light',
+    level: 8,
+    monsterType: 'Dragon/Normal',
+    description: 'This legendary dragon is a powerful engine of destruction. Virtually invincible, very few have faced this awesome creature and lived to tell the tale.',
+    atk: 3000,
+    def: 2500,
+    password: '89631139',
+  },
 });
 
 await card.fontReady;
-await card.leafer.export('card.png', { screenshot: true, scale: 1 });
+await card.leafer.export('blue-eyes.png', { screenshot: true });
 ```
 
 See [export-card.js](../src/utils/export-card.js) for pixel ratios and canvas limits. The [Node.js example](../src/server.js) runs with `pnpm dev:node` from the repository root. Open the [demo](http://localhost:3000/) or [PNG](http://localhost:3000/card.png). Build the library in `dist/` with `pnpm build:lib`.

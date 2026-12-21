@@ -2,7 +2,7 @@
 
 # 卡片渲染与模板参数
 
-在本仓库中，`yugioh-card` 指向 [packages](../packages)。安装依赖后，在浏览器项目中加载下方模块。先把 `src/assets/yugioh-card` 作为静态目录挂载到 `/yugioh-card`，并在页面放置 `<div id="card"></div>`。
+在本仓库中，`yugioh-card` 指向 [packages](../packages)。安装依赖后，在浏览器项目中加载下方模块。先把 `src/assets/yugioh-card` 作为静态目录挂载到 `/yugioh-card`，将 `src/assets/image/blue-eyes-old.jpg` 放到 `/blue-eyes-old.jpg`，并在页面放置 `<div id="card"></div>`。
 
 ```js
 import { YugiohCard } from 'yugioh-card';
@@ -10,11 +10,22 @@ import { YugiohCard } from 'yugioh-card';
 const card = new YugiohCard({
   view: document.querySelector('#card'),
   resourcePath: '/yugioh-card',
-  data: { language: 'sc', name: '雾港灯塔' },
+  data: {
+    language: 'sc',
+    name: '青眼白龙',
+    image: '/blue-eyes-old.jpg',
+    attribute: 'light',
+    level: 8,
+    monsterType: '龙族/通常',
+    description: '以高攻击力著称的传说之龙。任何对手都能将之粉碎，其破坏力不可估量。',
+    atk: 3000,
+    def: 2500,
+    password: '89631139',
+  },
 });
 
 await card.fontReady;
-await card.leafer.export('card.png', { screenshot: true, scale: 1 });
+await card.leafer.export('blue-eyes.png', { screenshot: true });
 ```
 
 [导出实现](../src/utils/export-card.js) 中有倍率和画布上限的处理。服务端示例见 [src/server.js](../src/server.js)。在仓库根目录运行 `pnpm dev:node` 后打开 [示例页](http://localhost:3000/) 或 [PNG](http://localhost:3000/card.png)。运行 `pnpm build:lib` 将渲染库输出到 `dist/`。

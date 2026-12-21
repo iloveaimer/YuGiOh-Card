@@ -2,7 +2,7 @@
 
 # カード描画とテンプレートの引数
 
-このリポジトリでは `yugioh-card` は [packages](../packages) を参照します。依存関係をインストールし、`src/assets/yugioh-card` を `/yugioh-card` で配信します。ページに `<div id="card"></div>` を置いてから次のモジュールを読み込みます。
+このリポジトリでは `yugioh-card` は [packages](../packages) を参照します。依存関係をインストールし、`src/assets/yugioh-card` を `/yugioh-card` で配信し、`src/assets/image/blue-eyes-old.jpg` を `/blue-eyes-old.jpg` に配置します。ページに `<div id="card"></div>` を置いてから次のモジュールを読み込みます。
 
 ```js
 import { YugiohCard } from 'yugioh-card';
@@ -10,11 +10,22 @@ import { YugiohCard } from 'yugioh-card';
 const card = new YugiohCard({
   view: document.querySelector('#card'),
   resourcePath: '/yugioh-card',
-  data: { language: 'jp', name: '霧港の灯台' },
+  data: {
+    language: 'jp',
+    name: '青眼の白龍',
+    image: '/blue-eyes-old.jpg',
+    attribute: 'light',
+    level: 8,
+    monsterType: 'ドラゴン族/通常',
+    description: '高い攻撃力を誇る伝説のドラゴン。どんな相手でも粉砕する、その破壊力は計り知れない。',
+    atk: 3000,
+    def: 2500,
+    password: '89631139',
+  },
 });
 
 await card.fontReady;
-await card.leafer.export('card.png', { screenshot: true, scale: 1 });
+await card.leafer.export('blue-eyes.png', { screenshot: true });
 ```
 
 倍率とキャンバスの上限については [export-card.js](../src/utils/export-card.js) を参照してください。[Node.js の例](../src/server.js) はルートで `pnpm dev:node` を実行し、[サンプル](http://localhost:3000/) または [PNG](http://localhost:3000/card.png) で確認できます。`pnpm build:lib` はライブラリを `dist/` に出力します。
