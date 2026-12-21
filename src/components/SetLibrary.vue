@@ -18,10 +18,27 @@
         :key="index"
         type="button"
         class="card-entry"
+        :class="{ target: hover === index && drag != null }"
+        draggable="true"
+        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+        :title="t('moveHint')"
         :aria-current="index === active ? 'true' : undefined"
         @click="emit('select', index)"
+        @dragstart="startDrag($event, index)"
+        @dragover="dragOver($event, index)"
+        @drop="drop($event, index)"
+        @dragend="resetDrag"
+        @keydown.alt.up.prevent="move(index, index - 1)"
+        @keydown.alt.down.prevent="move(index, index + 1)"
       >
-        <img v-if="item.image" :src="item.image" alt="">
+        <img
+          v-if="item.image"
+          :src="item.image"
+          draggable="false"
+          alt=""
+          @load="measure"
+          @error="measure"
+        >
         <el-icon v-else><Picture /></el-icon>
         <span>
           <strong>{{ item.name || t('untitledCard') }}</strong>
@@ -56,9 +73,19 @@
         v-if="canUndo"
         class="undo"
         type="button"
+        :aria-label="t('undoRename')"
         @click="emit('undo')"
       >
-        <el-icon><RefreshLeft /></el-icon>{{ t('undoRename') }}
+        <el-icon><RefreshLeft /></el-icon><span>{{ t('undoRename') }}</span>
+      </button>
+      <button
+        class="overview"
+        type="button"
+        :aria-label="t('organizeSet')"
+        :title="t('organizeSet')"
+        @click="show('overview')"
+      >
+        <el-icon><Grid /></el-icon><span>{{ t('organizeSet') }}</span>
       </button>
       <button class="review" type="button" @click="show('review')">
         <el-icon><List /></el-icon>{{ t('checkSet') }}
@@ -79,6 +106,7 @@
     <dialog
       ref="dialog"
       class="set-dialog"
+      :class="{ wide: page === 'overview' }"
       aria-labelledby="set-dialog-heading"
       @close="onClose"
     >
@@ -88,7 +116,16 @@
           <el-icon><Close /></el-icon>
         </button>
       </header>
-      <form v-if="page === 'rename'" @submit.prevent="applyRename">
+      <SetOverview
+        v-if="page === 'overview'"
+        :cards="cards"
+        :active="active"
+        :render-preview="renderPreview"
+        @select="finish('select', $event)"
+        @reorder="(from, to) => emit('reorder', from, to)"
+        @apply="finish('batch-edit', $event)"
+      />
+      <form v-else-if="page === 'rename'" @submit.prevent="applyRename">
         <label class="rename-field">
           {{ t('name') }}
           <input ref="renameField" v-model="newName" required>
@@ -141,11 +178,36 @@
           <small>{{ t('ref_' + item.status) }} ↗</small>
         </button>
         <p class="explain">{{ t('refHint') }}</p>
+        <h3>{{ t('checkDetails') }}</h3>
+        <p class="explain">{{ t('checkHint') }}</p>
+        <p v-if="!diagnostics.length" class="summary">{{ t('checksClear') }}</p>
+        <button
+          v-for="item in diagnostics"
+          :key="item.index"
+          type="button"
+          class="reference diagnostic"
+          @click="finish('select', item.index)"
+        >
+          <span>
+            <b>{{ item.index + 1 }} · {{ cards[item.index].name || t('untitledCard') }}</b>
+            <span v-for="issue in item.issues" :key="issue" class="advice">
+              {{ t(issue) }}
+              <template v-if="issue === 'checkSmallArt'"> ({{ item.image.width }} × {{ item.image.height }} px)</template>
+            </span>
+          </span>
+          <small>{{ t('editTile') }} ↗</small>
+        </button>
       </template>
       <template v-else-if="page === 'batch'">
         <div class="batch-options">
           <strong>{{ title || t('untitledSet') }} · {{ cards.length }} PNG · {{ scale }}×</strong>
           <el-button type="primary" :disabled="busy" @click="confirm">{{ t('exportSetPng') }}</el-button>
+          <SetOutput
+            :busy="busy"
+            :cards="cards"
+            :render-preview="renderPreview"
+            @output="finish('output', $event)"
+          />
           <label>
             {{ t('batchTemplate') }}
             <select v-model="templateId">
@@ -177,30 +239,37 @@
 </template>
 
 <script setup>
-import { CircleCheck, Close, CopyDocument, Delete, EditPen, Files, List, Picture, Plus, RefreshLeft } from '@element-plus/icons-vue';
-import { computed, nextTick, ref, watch } from 'vue';
+import { CircleCheck, Close, CopyDocument, Delete, EditPen, Files, Grid, List, Picture, Plus, RefreshLeft } from '@element-plus/icons-vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue';
+import SetOutput from './SetOutput.vue';
+import SetOverview from './SetOverview.vue';
 import { t } from '@/i18n';
 import { renameInSet } from '@/utils/card-set';
+import { reviewCard } from '@/utils/set-tools';
 
 const props = defineProps({
   cards: { type: Array, required: true },
   active: { type: Number, required: true },
   report: { type: Object, required: true },
   busy: Boolean,
+  renderPreview: Function,
   templates: { type: Array, required: true },
   scale: { type: Number, required: true },
   project: Object,
   canUndo: Boolean,
 });
 const title = defineModel('title', { type: String });
-const emit = defineEmits(['select', 'add', 'rename', 'undo', 'remove', 'open', 'create', 'batch', 'files', 'classic', 'harbor', 'locate', 'dismiss']);
+const emit = defineEmits([
+  'select', 'add', 'rename', 'undo', 'remove', 'open', 'create', 'batch', 'files',
+  'classic', 'harbor', 'locate', 'dismiss', 'reorder', 'batch-edit', 'output',
+]);
 const templateId = ref('yugioh');
 const strip = ref(null);
 const dialog = ref(null);
 const page = ref('');
 const titles = {
   review: 'checkSet', rename: 'renameCard', remove: 'removeCard', open: 'openSet',
-  create: 'newSet', batch: 'batchExport', examples: 'examples',
+  create: 'newSet', batch: 'batchExport', examples: 'examples', overview: 'organizeSet',
 };
 const dialogTitle = computed(() => page.value ? t(titles[page.value]) : '');
 const renameField = ref(null);
@@ -213,8 +282,26 @@ const duplicates = computed(() => [
   { key: 'duplicateName', values: props.report.duplicateNames },
   { key: 'duplicateCode', values: props.report.duplicateCodes },
 ]);
+// 使用卡片列表已经加载的图片测量尺寸，不重复请求远程图片。
+const dimensions = shallowReactive(new Map());
+function measure(event) {
+  const image = event.currentTarget;
+  dimensions.set(image.getAttribute('src'), event.type === 'error'
+    ? { failed: true }
+    : { width: image.naturalWidth, height: image.naturalHeight });
+}
+watch(() => props.cards.map(card => card.image), images => {
+  const used = new Set(images);
+  for (const src of dimensions.keys()) if (!used.has(src)) dimensions.delete(src);
+});
+const diagnostics = computed(() => props.cards.flatMap((card, index) => {
+  const image = dimensions.get(card.image);
+  const issues = reviewCard(card, image);
+  return issues.length ? [{ index, image, issues }] : [];
+}));
 const warnings = computed(() => props.report.references.filter(item => item.status !== 'matched').length +
-  props.report.duplicateNames.length + props.report.duplicateCodes.length);
+  props.report.duplicateNames.length + props.report.duplicateCodes.length +
+  diagnostics.value.reduce((count, item) => count + item.issues.length, 0));
 const fieldTitle = field => t(field === 'pendulumDescription' ? 'pendulumDesc' : 'effect');
 const error = computed(() => {
   try {
@@ -225,9 +312,22 @@ const error = computed(() => {
   }
 });
 
-watch(() => props.active, () => {
-  strip.value.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-}, { flush: 'post' });
+// 手机横排、桌面竖排切换时也要看得见选中卡片。只滚动列表，避免移动编辑页。
+function revealCurrent() {
+  const list = strip.value;
+  const item = list?.querySelector('[aria-current]');
+  if (!item) return;
+  const box = list.getBoundingClientRect();
+  const card = item.getBoundingClientRect();
+  if (card.left < box.left) list.scrollLeft += card.left - box.left;
+  else if (card.right > box.right) list.scrollLeft += card.right - box.right;
+  if (card.top < box.top) list.scrollTop += card.top - box.top;
+  else if (card.bottom > box.bottom) list.scrollTop += card.bottom - box.bottom;
+}
+const stripObserver = new ResizeObserver(revealCurrent);
+onMounted(() => stripObserver.observe(strip.value));
+onBeforeUnmount(() => stripObserver.disconnect());
+watch(() => props.active, revealCurrent, { flush: 'post' });
 
 async function show(action) {
   page.value = action;
@@ -236,6 +336,43 @@ async function show(action) {
   await nextTick();
   dialog.value.showModal();
   if (action === 'rename') renameField.value.select();
+}
+
+const drag = ref(null);
+const hover = ref(null);
+
+function resetDrag() {
+  drag.value = hover.value = null;
+}
+
+function startDrag(event, index) {
+  drag.value = index;
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData('text/plain', String(index));
+}
+
+function dragOver(event, index) {
+  if (drag.value == null) return;
+  event.preventDefault();
+  hover.value = index;
+}
+
+function drop(event, index) {
+  if (drag.value == null) return;
+  event.preventDefault();
+  move(drag.value, index);
+  resetDrag();
+}
+
+function move(from, to) {
+  if (from === to || to < 0 || to >= props.cards.length) return;
+  emit('reorder', from, to);
+  nextTick(() => strip.value?.children[to]?.focus());
+}
+
+function finish(action, payload) {
+  dialog.value.close();
+  emit(action, payload);
 }
 
 function onClose() {
@@ -340,6 +477,7 @@ button:not(.el-button) {
     padding: 9px;
     gap: 11px;
     border: 1px solid transparent;
+    &.target { box-shadow: inset 0 0 0 2px var(--el-color-primary); }
     &[aria-current] { border-color: var(--el-color-primary); background: var(--el-color-primary-light-9); color: var(--el-color-primary-dark-2); }
     img, > .el-icon {
       width: 46px;
@@ -367,7 +505,7 @@ button:not(.el-button) {
   display: grid;
   gap: 6px;
   button { padding: 10px; font-size: 13px; }
-  button.review, button.batch { color: var(--el-color-primary-dark-2); }
+  button.review, button.batch, button.overview { color: var(--el-color-primary-dark-2); }
   button.review { background: var(--el-color-primary-light-9); }
   .review > :last-child { margin-left: auto; }
   .issues { font-weight: 700; color: #a03822; }
@@ -393,6 +531,7 @@ button:not(.el-button) {
 }
 .set-dialog {
   width: min(448px, 94vw);
+  &.wide { width: min(1050px, 95vw); }
   padding: 22px;
   max-height: 88dvh;
   color: var(--ink);
@@ -406,6 +545,10 @@ button:not(.el-button) {
   header button { padding: 8px; }
   footer { justify-content: flex-end; margin-top: 22px; }
   .summary { color: var(--el-color-primary-dark-2); }
+  .advice { display: block; font-size: 13px; line-height: 1.6; }
+  .diagnostic { overflow-wrap: anywhere; }
+  h3 { margin: 18px 0 0; font-size: 15px; }
+  h3 + .explain { margin: 6px 0 12px; }
   .explain { color: var(--secondary-ink); font-size: 13px; margin: 18px 0 0; }
   .rename-field { display: grid; gap: 6px; margin: 18px 0; }
   .rename-field input { border: 1px solid #a8bcd9; padding: 10px; border-radius: 6px; font-size: 16px; }
@@ -464,7 +607,8 @@ button:not(.el-button) {
   }
 }
 @media (max-width: 600px) {
-  .set-tools .batch span { display: none; }
+  .set-dialog.wide { padding: 14px; }
+  .set-tools .batch span, .set-tools .overview span, .set-tools .undo span { display: none; }
 }
 @media (max-width: 480px) {
   .set-title span, .set-title .el-icon { display: none; }
