@@ -104,6 +104,13 @@ export function readCardData(raw, defaults) {
     data.icon = cardIcon(data.type, data.icon);
   }
   if (data.password != null) data.password = String(data.password);
+  // 单卡随后可能被加入套卡，导入与重新打开套卡必须接受同一组文本字段。
+  if (Number.isFinite(data.package)) data.package = String(data.package);
+  for (const field of ['name', 'image', 'description', 'pendulumDescription', 'package']) {
+    if (!(field in data)) continue;
+    if (data[field] == null) data[field] = '';
+    if (typeof data[field] !== 'string') throw new TypeError('Invalid card text');
+  }
   for (const field of ['nameZoom', 'typeZoom']) {
     if (field in data && (!Number.isFinite(data[field]) || data[field] < 0.75 || data[field] > 1.25)) {
       throw new TypeError(`Invalid ${field}`);
@@ -116,8 +123,7 @@ export function readCardData(raw, defaults) {
   if (pendulumDescriptionZoom != null && (!Number.isFinite(pendulumDescriptionZoom) || pendulumDescriptionZoom < 0.5 || pendulumDescriptionZoom > 1.5)) {
     throw new TypeError('Invalid pendulumDescriptionZoom');
   }
-  if ((data.name != null && typeof data.name !== 'string') ||
-      ('descriptionZoom' in data && !Number.isFinite(data.descriptionZoom)) ||
+  if (('descriptionZoom' in data && !Number.isFinite(data.descriptionZoom)) ||
       ('arrowList' in data && !Array.isArray(data.arrowList))) {
     throw new TypeError('Invalid card fields');
   }

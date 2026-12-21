@@ -1,8 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readCardFile } from '../card-format.js';
 import { createSetFile, readSetFile } from '../set-file.js';
 
 const defaults = { type: 'monster', image: '', description: '', pendulumDescription: '', package: '' };
+
+test('外部单卡归一化后可加入套卡并重新打开', () => {
+  const card = readCardFile({ name: '灯塔', package: 123, image: null, description: null }, defaults);
+  assert.deepEqual(card, { ...defaults, name: '灯塔', package: '123' });
+  const file = JSON.parse(JSON.stringify(createSetFile('雾港', [card])));
+  assert.deepEqual(readSetFile(file, defaults).cards, [card]);
+  for (const field of ['description', 'image', 'package', 'pendulumDescription']) {
+    assert.throws(() => readCardFile({ name: '灯塔', [field]: [] }, defaults), TypeError);
+  }
+});
 
 test('套卡 JSON 往返保留卡序、卡图和灵摆效果', () => {
   const cards = [

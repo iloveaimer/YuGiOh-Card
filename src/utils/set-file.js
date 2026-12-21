@@ -17,9 +17,6 @@ export function readSetFile(raw, defaults) {
   const cards = list.map(item => {
     if (typeof item?.name !== 'string') throw new TypeError('Missing card name');
     const data = readCardData(item, defaults);
-    for (const field of ['name', 'image', 'description', 'pendulumDescription', 'package']) {
-      if (typeof data[field] !== 'string') throw new TypeError('Invalid card text');
-    }
     if (!['monster', 'pendulum', 'spell', 'trap'].includes(data.type)) throw new TypeError('Invalid card type');
     return data;
   });
