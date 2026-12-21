@@ -1,7 +1,7 @@
 {
   "name": "yugioh-card",
   "private": true,
-  "version": "2.7.1",
+  "version": "3.0.0",
   "description": "Yu-Gi-Oh Card - 游戏王卡片可视化制卡器，基于 Canvas 渲染，支持 OCG 卡库检索与桌面 EXE 打包",
   "type": "module",
   "main": "dist-electron/main.js",
@@ -39,9 +39,11 @@
     "@element-plus/icons-vue": "^2.3.2",
     "css-line-break": "^2.1.0",
     "element-plus": "^2.13.6",
+    "fflate": "^0.8.4",
     "json-editor-vue": "^0.18.1",
     "leafer-unified": "^1.0.3",
     "normalize.css": "^8.0.1",
+    "pdf-lib": "^1.17.1",
     "skia-canvas": "^2.0.2",
     "vue": "^3.5.30",
     "yugioh-card": "file:packages",
@@ -102,7 +104,7 @@
           ]
         }
       ],
-      "signAndEditExecutable": false
+      "icon": "electron/icon.ico"
     },
     "nsis": {
       "oneClick": false,

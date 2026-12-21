@@ -52,7 +52,8 @@ function createWindow() {
     height: state.height,
     minWidth: 900,
     minHeight: 600,
-    title: '游戏王卡片生成器',
+    title: '卡匣 · 游戏王卡片创作工作室',
+    icon: join(RENDERER_DIST, 'icon-512.png'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, 'preload.mjs'),
