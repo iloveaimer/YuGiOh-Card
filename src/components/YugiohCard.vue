@@ -31,6 +31,44 @@
         </button>
       </div>
       <div class="toolbar-spacer" />
+      <div class="history-actions">
+        <button
+          type="button"
+          :disabled="!canBack"
+          :aria-label="t('undoEdit')"
+          :title="t('undoEdit') + ' (Ctrl / ⌘ + Z)'"
+          @click="move(false)"
+        >
+          <el-icon><RefreshLeft /></el-icon>
+        </button>
+        <button
+          type="button"
+          :disabled="!canForward"
+          :aria-label="t('redoEdit')"
+          :title="t('redoEdit') + ' (Ctrl / ⌘ + Shift + Z)'"
+          @click="move(true)"
+        >
+          <el-icon><RefreshRight /></el-icon>
+        </button>
+      </div>
+      <WorkLibrary
+        :title="workTitle"
+        :kind="studio ? 'set' : form.card"
+        :status="status"
+        :capture="captureWork"
+        :restore="restoreWork"
+        :flush="flush"
+        @removed="clearResume"
+      />
+      <el-button
+        v-if="!studio && isYugioh"
+        class="push-set"
+        :icon="DocumentAdd"
+        :title="setTitle"
+        @click="pushSet"
+      >
+        {{ t('pushSet') }}
+      </el-button>
       <div v-if="studio" class="set-file-actions">
         <input
           ref="setInput"
@@ -49,8 +87,16 @@
           {{ t('newSet') }}
         </el-button>
         <el-button :icon="FolderOpened" :title="t('openSet')" @click="setInput.click()">{{ t('openSet') }}</el-button>
-        <el-button :icon="Download" :title="t('setHint')" @click="saveProject">{{ t('saveSet') }}</el-button>
+        <el-button
+          :icon="Download"
+          :title="t('setHint') + ' (Ctrl / ⌘ + S)'"
+          aria-keyshortcuts="Control+S Meta+S"
+          @click="saveProject"
+        >
+          {{ t('saveSet') }}
+        </el-button>
       </div>
+      <StudioSettings />
       <el-dropdown trigger="click" @command="onUiLangChange">
         <el-button class="locale-button" :aria-label="t('language')" text>
           <el-icon style="margin-right: 2px;">
@@ -112,6 +158,17 @@
         </template>
       </el-dropdown>
     </header>
+    <div v-if="resume" class="restore-card">
+      <span>{{ resume.title }}</span>
+      <el-button size="small" type="primary" @click="resumeLast">{{ t('continueWork') }}</el-button>
+      <el-button
+        size="small"
+        text
+        :icon="Close"
+        :aria-label="t('closePanel')"
+        @click="resume = null"
+      />
+    </div>
     <div class="main-row">
       <SetLibrary
         v-if="studio"
@@ -122,6 +179,7 @@
         :report="report"
         :busy="batchLoading || exporting"
         :templates="cardTypeOptions"
+        :render-preview="renderPrintPreview"
         :scale="exportScale"
         :project="pendingProject"
         :can-undo="canUndo"
@@ -138,6 +196,9 @@
         @files="pickBatchFiles"
         @classic="loadClassicSet"
         @harbor="loadMistHarbor"
+        @reorder="reorder"
+        @batch-edit="batchEdit"
+        @output="outputSet"
       />
       <!-- 卡面预览 -->
       <div class="card-preview">
@@ -227,7 +288,7 @@
                 :disabled="exporting"
                 @click="library.show('batch')"
               >
-                {{ t('batchExport') }}
+                {{ progress || t('batchExport') }}
               </el-button>
             </el-tooltip>
             <input
@@ -261,8 +322,8 @@
               size="small"
               type="primary"
               :icon="PictureFilled"
-              :title="t('exportImage') + ' (Ctrl / ⌘ + S)'"
-              aria-keyshortcuts="Control+S Meta+S"
+              :title="t('exportImage') + (studio ? ' (Ctrl / ⌘ + Shift + S)' : ' (Ctrl / ⌘ + S)')"
+              :aria-keyshortcuts="studio ? 'Control+Shift+S Meta+Shift+S' : 'Control+S Meta+S'"
               :loading="exporting"
               :disabled="batchLoading"
               @click="exportImage"
@@ -1149,6 +1210,8 @@ import CardHotspots from './CardHotspots.vue';
 import EditorSections from './EditorSections.vue';
 import EffectInput from './EffectInput.vue';
 import SetLibrary from './SetLibrary.vue';
+import StudioSettings from './StudioSettings.vue';
+import WorkLibrary from './WorkLibrary.vue';
 import { t, setLocale, useUiLocale } from '@/i18n';
 import { CLASSIC_PASSWORDS, CLASSIC_TEXTS } from '@/assets/demo/classic-cards';
 import fieldCenterDemo from '@/assets/demo/field-center-demo';
@@ -1166,7 +1229,11 @@ import {
 import { readCardFile } from '@/utils/card-format';
 import { createCardSearch } from '@/utils/card-search';
 import { CARD_ICONS, cardIcon } from '@/utils/card-symbols';
-import { cardFileName, exportCardPng } from '@/utils/export-card';
+import { cardFileName, exportCardPng, exportSetOutput, renderCardPreview } from '@/utils/export-card';
+import { rememberType } from '@/utils/edit-history';
+import { FONT_OPTIONS, standardRarities } from '@/utils/set-tools';
+import { showGotcha } from '@/utils/studio-settings';
+import { useWorkspace } from '@/utils/use-workspace';
 import { clampExportRatio } from '@/utils/export-size';
 import { RACE_MAP } from '@/utils/ocgData';
 import { createSetFile, readSetFile } from '@/utils/set-file';
@@ -1285,11 +1352,6 @@ const cardTypeChoices = computed(() => {
 
 // 字体下拉在游戏王/2期卡类下显示
 const showFontSelect = computed(() => isYugioh.value || isYugiohSeries2.value);
-const FONT_OPTIONS = {
-  sc: { custom1: 'fontCustom1', custom2: 'fontCustom2', xlsj: 'fontXlsj', fzlb: 'fontFzlb', hklsw7: 'fontHklsw7', kt: 'fontKt' },
-  tc: { custom2: 'fontCustom2', xlsf: 'fontXlsf', hklsw5: 'fontHklsw5', hktfw5: 'fontHktfw5' },
-  jp: { dfgls4: 'fontDfgls4', dfgls5: 'fontDfgls5', rodin: 'fontRodin' },
-};
 const fontOptions = computed(() => FONT_OPTIONS[formData.language] || {});
 
 // 「系统默认」选项的 label 随卡片语言动态变化，准确展示当前语言的默认字体
@@ -1338,7 +1400,7 @@ const showTwentieth = isYugioh;
 const rarityOptions = computed(() => {
   if (isRushDuel.value) return ['sr', 'rr', 'pser'];
   if (!isYugioh.value) return [];
-  return formData.type === 'pendulum' ? ['ur', 'gr', 'ser', 'gser', 'pser'] : ['dt', 'ur', 'gr', 'hr', 'ser', 'gser', 'pser'];
+  return standardRarities(formData.type);
 });
 
 const attributeImage = attribute => {
@@ -1525,8 +1587,10 @@ const getCardEntry = cardType => CARD_REGISTRY[cardType] || CARD_REGISTRY.yugioh
 const resourcePath = window.__YG__?.resourcePath ??
   (import.meta.env.PROD ? './assets/src/assets/yugioh-card' : 'src/assets/yugioh-card');
 
-const replaceForm = (data, original = '', lookupData) => {
+let typeChoices = {};
+const replaceForm = (data, original = '', lookupData, choices = {}) => {
   cancelSearch();
+  typeChoices = choices;
   lastLookup = lookupData;
   artworkRevision.value++;
   originalArt.value = original;
@@ -1538,7 +1602,7 @@ const replaceForm = (data, original = '', lookupData) => {
 };
 
 // 单卡的五份草稿与套卡互相独立，裁剪原图和检索上下文不写入文件。
-const readDraft = () => ({ data: { ...toRaw(formData) }, original: originalArt.value, lastLookup });
+const readDraft = () => ({ data: { ...toRaw(formData) }, original: originalArt.value, lastLookup, choices: typeChoices });
 // 替换后可立即撤销。后续编辑或切换卡片时失效，避免把旧内容写入另一张卡。
 const previousCard = shallowRef(null);
 let editRevision = 0;
@@ -1547,13 +1611,14 @@ watch(formData, () => {
   previousCard.value = null;
 }, { flush: 'sync' });
 const loadDraft = draft => {
-  replaceForm(draft.data, draft.original, draft.lastLookup);
+  replaceForm(draft.data, draft.original, draft.lastLookup, draft.choices);
   updateCard();
 };
 const {
   studio, title: setTitle, active: setIndex, cards: setCards, entries, report, canUndo,
   select: selectCard, add: addCard, remove: removeCard, rename: renameCard, undo: undoRename,
   leave, open: openSet, newSet, reset: resetSetCard, markSaved, loadClassicSet, loadMistHarbor,
+  appendDraft, reorder, batchEdit, snapshot, restoreSet,
 } = useCardSet(formData, readDraft, loadDraft, getYgotokenImageUrl);
 const related = computed(() => {
   const found = new Map();
@@ -1573,7 +1638,7 @@ const mountDraft = (cardType, draft) => {
   form.card = cardType;
   cardLeaf.value?.leafer.destroy();
   const { Card, demo } = getCardEntry(cardType);
-  replaceForm(draft?.data || demo, draft?.original, draft?.lastLookup);
+  replaceForm(draft?.data || demo, draft?.original, draft?.lastLookup, draft?.choices);
   cardLeaf.value = new Card({ view: card.value, data: buildCardData(), resourcePath });
   resetZoom();
 };
@@ -1594,6 +1659,69 @@ const switchMode = next => {
     mountDraft(singleTemplate, drafts.get(singleTemplate));
   }
 };
+const context = computed(() => studio.value ? 'set' : form.card);
+const workTitle = computed(() => studio.value
+  ? setTitle.value.trim() || t('untitledSet')
+  : formData.name?.trim() || cardTypeOptions.value.find(option => option.value === form.card)?.label || t('untitledCard'));
+const currentSet = () => ({ entries: snapshot(), active: setIndex.value, title: setTitle.value });
+const currentWork = () => studio.value ? currentSet() : readDraft();
+const captureWork = () => ({ kind: context.value, value: currentWork() });
+const captureWorkspace = () => {
+  const singles = Object.fromEntries(drafts);
+  if (!studio.value) singles[form.card] = readDraft();
+  return {
+    kind: 'auto', singles, set: currentSet(), studio: studio.value,
+    template: studio.value ? singleTemplate : form.card, scale: exportScale.value,
+  };
+};
+const applyHistory = value => {
+  if (studio.value) {
+    restoreSet(value);
+    loadDraft(value.entries[value.active]);
+  } else loadDraft(value);
+};
+
+function restoreWork(item) {
+  startSession(item.kind === 'auto');
+  if (item.kind === 'auto') {
+    drafts.clear();
+    for (const [key, value] of Object.entries(item.singles)) drafts.set(key, value);
+    singleTemplate = item.template;
+    restoreSet(item.set);
+    studio.value = item.studio;
+    exportScale.value = item.scale;
+    if (studio.value) mountDraft('yugioh', entries.value[setIndex.value]);
+    else mountDraft(singleTemplate, drafts.get(singleTemplate));
+  } else if (item.kind === 'set') {
+    switchMode(true);
+    rememberContext('set', currentSet());
+    applyHistory(item.value);
+  } else {
+    switchMode(false);
+    changeCard(item.kind);
+    rememberContext(item.kind, readDraft());
+    loadDraft(item.value);
+  }
+  resume.value = null;
+  schedule();
+}
+
+const { move, canBack, canForward, status, resume, resumeLast, rememberContext, flush, schedule, startSession } = useWorkspace({
+  sources: [formData, originalArt, entries, setTitle, studio, setIndex, context, exportScale],
+  context, current: currentWork, workspace: captureWorkspace, apply: applyHistory,
+  title: workTitle, restore: restoreWork,
+});
+const clearResume = id => {
+  if (resume.value?.id === id) resume.value = null;
+};
+const pushSet = () => {
+  if (studio.value || !isYugioh.value) return;
+  rememberContext('set', currentSet());
+  const name = appendDraft(readDraft());
+  switchMode(true);
+  ElMessage.success(t('pushSet') + ' · ' + name);
+};
+
 const editField = field => {
   if (studio.value && field === 'name') library.value.show('rename');
   else editor.value.focusField(field);
@@ -1658,9 +1786,12 @@ const setPendulumZoom = zoom => {
 
 // 切换类型沿用正在编辑的卡，不载入示例或替换卡图。
 const setCardType = type => {
+  const { choices, target } = rememberType(formData, typeChoices, type);
+  typeChoices = choices;
   formData.type = type;
-  formData.icon = cardIcon(type, formData.icon);
-  if (formData.rare && !rarityOptions.value.includes(formData.rare)) formData.rare = '';
+  formData.icon = cardIcon(type, target?.icon ?? formData.icon);
+  const rarity = target?.rare ?? formData.rare;
+  formData.rare = rarityOptions.value.includes(rarity) ? rarity : '';
   updateCard();
 };
 
@@ -1696,6 +1827,7 @@ const pickBatchFiles = template => {
   batchInput.value.click();
 };
 const batchLoading = ref(false);
+const progress = ref('');
 const exporting = ref(false);
 
 const exportImage = async () => {
@@ -1707,6 +1839,7 @@ const exportImage = async () => {
     if (await exportCardPng(Card, resourcePath, data, exportScale.value)) {
       ElMessage.warning(t('exportImageDownscaled'));
     }
+    showGotcha();
   } catch (err) {
     console.error('[exportImage] 导出失败:', err);
     ElMessage.error(t('exportImageError'));
@@ -1740,6 +1873,28 @@ const onBatchFiles = event => {
 };
 
 const exportSet = () => runBatch(() => setCards.value.map(data => ({ ...toRaw(data) })));
+const renderPrintPreview = data => renderCardPreview(YugiohCard, resourcePath, { ...toRaw(data), customFonts: getCustomFonts() });
+const outputSet = async options => {
+  if (exporting.value || batchLoading.value || !studio.value) return;
+  batchLoading.value = true;
+  try {
+    const limited = await exportSetOutput(options, {
+      Card: YugiohCard, resourcePath, title: setTitle.value.trim() || t('untitledSet'),
+      cards: setCards.value.map(data => ({ ...toRaw(data) })),
+      scale: exportScale.value, customFonts: getCustomFonts(),
+      onProgress: (done, total) => { progress.value = done + '/' + total; },
+    });
+    if (limited) ElMessage.warning(t('exportImageDownscaled'));
+    if (options.format !== 'print') ElMessage.success(t('exportSuccess'));
+    if (options.format === 'zip') showGotcha();
+  } catch (error) {
+    console.error(error);
+    ElMessage.error(t('exportImageError'));
+  } finally {
+    progress.value = '';
+    batchLoading.value = false;
+  }
+};
 const runBatch = async (readItems, template = 'yugioh') => {
   if (exporting.value || batchLoading.value) return;
   const { Card } = getCardEntry(template);
@@ -1760,13 +1915,16 @@ const runBatch = async (readItems, template = 'yugioh') => {
       const limited = await exportCardPng(Card, resourcePath, { ...raw, customFonts }, scale, name);
       downscaled ||= limited;
       exported += 1;
+      progress.value = exported + '/' + items.length;
     }
     if (downscaled) ElMessage.warning(t('exportImageDownscaled'));
     ElMessage.success(`${t('batchExportDone')} ${exported}`);
+    showGotcha();
   } catch (err) {
     console.error('[batchExport] 批量导出失败:', err);
     ElMessage.error(t('batchExportFail'));
   } finally {
+    progress.value = '';
     batchLoading.value = false;
   }
 };
@@ -1897,10 +2055,15 @@ const onPaste = event => {
 };
 
 const onShortcut = event => {
-  if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey ||
-    !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
+  if (event.defaultPrevented || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)) return;
+  const key = event.key.toLowerCase();
+  if (!['z', 'y', 's'].includes(key)) return;
+  if (key !== 's' && event.target.closest?.('input, textarea, [contenteditable], .cm-editor')) return;
   event.preventDefault();
-  if (!event.repeat && !document.querySelector('dialog[open]')) exportImage();
+  if (event.repeat || document.querySelector('dialog[open]')) return;
+  if (key !== 's') move(key === 'y' || event.shiftKey);
+  else if (studio.value && !event.shiftKey) saveProject();
+  else exportImage();
 };
 
 // 连接箭头
@@ -1972,6 +2135,7 @@ const search = async (source, selectedPassword) => {
     }
     // 卡密、卡名、属性和卡图一起提交，避免慢响应把两次搜索的内容拼在一起。
     const previous = readDraft();
+    typeChoices = {};
     lastLookup = result.data;
     artworkRevision.value++;
     originalArt.value = '';
@@ -2227,6 +2391,22 @@ const autoPhonetic = async () => {
   }
   .locale-button { padding-inline: 6px; }
   .set-file-actions { display: flex; }
+}
+
+.history-actions {
+  display: flex;
+  button {
+    padding: 6px;
+    display: flex;
+    font-size: 16px;
+    background: transparent;
+    color: var(--ink);
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+    &:disabled { opacity: .35; cursor: default; }
+    &:enabled:hover { background: var(--el-color-primary-light-9); color: var(--el-color-primary-dark-2); }
+  }
 }
 
 .mode-switch {
@@ -2842,10 +3022,16 @@ const autoPhonetic = async () => {
   background: #c0c4cc;
 }
 
-@media (max-width: 1050px) {
+@media (max-width: 1380px) {
   .param-header {
-    gap: 12px;
+    gap: 8px;
     h1 span, .language-label { display: none; }
+  }
+}
+@media (max-width: 1150px) {
+  .param-header {
+    .set-file-actions .el-button { padding: 6px; margin: 0 2px; font-size: 12px; }
+    .mode-switch button { padding-inline: 8px; }
   }
 }
 
@@ -2887,9 +3073,10 @@ const autoPhonetic = async () => {
 
 }
 
-@media (max-width: 880px) {
+@media (max-width: 900px) {
   .param-header {
     .mode-switch { order: 3; width: 100%; }
+    .set-file-actions, .push-set { order: 4; }
     .mode-switch button { flex: 1; justify-content: center; }
     .set-file-actions .el-button {
       padding: 6px;
@@ -2903,6 +3090,16 @@ const autoPhonetic = async () => {
     .set-file-actions .new-set :deep(span) { display: none; }
   }
   .studio .card-canvas { height: clamp(280px, 50svh, 580px); }
+}
+@media (max-width: 735px) {
+  .param-header {
+    .set-file-actions { justify-content: space-evenly; width: 100%; }
+    .push-set { order: 2; padding-inline: 5px; font-size: 12px; }
+    .mode-switch { order: 3; }
+  }
+}
+@media (max-width: 460px) {
+  .param-header .push-set { order: 4; width: 100%; height: 28px; }
 }
 @media (max-width: 520px) {
   .param-header {

@@ -2,8 +2,15 @@ import { reactive, computed } from 'vue';
 import zhCN from './zh-CN';
 import enUS from './en-US';
 import jaJP from './ja-JP';
+import { workText } from './works';
+import { settingsText } from './settings';
+import { outputText } from './output';
+import { setTools } from './set-tools';
 
 const messages = { 'zh-CN': zhCN, 'en-US': enUS, 'ja-JP': jaJP };
+for (const [locale, labels] of Object.entries(messages)) {
+  Object.assign(labels, workText[locale], settingsText[locale], outputText[locale], setTools[locale]);
+}
 
 // 持久化界面语言选择（localStorage 在特殊环境可能不可用，做保护）
 let saved = 'zh-CN';

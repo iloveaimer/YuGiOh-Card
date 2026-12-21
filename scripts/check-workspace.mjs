@@ -1,0 +1,152 @@
+// 在本地构建上验证跨刷新恢复和实际下载内容。使用全新的浏览器上下文。
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { unzipSync } from 'fflate';
+import { PDFDocument } from 'pdf-lib';
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+
+const server = await preview({ build: { outDir: 'docs' }, preview: { host: '127.0.0.1' } });
+const executablePath = process.env.AGENT_BROWSER_EXECUTABLE_PATH;
+let browser;
+try {
+  browser = await chromium.launch(executablePath ? { executablePath } : { channel: 'chrome' });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 940 }, serviceWorkers: 'block' });
+  const errors = [];
+  page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
+  await page.route('**://www.ygotoken.com/**', route => route.fulfill({
+    path: 'src/assets/image/blue-eyes-old.jpg', headers: { 'access-control-allow-origin': '*' },
+  }));
+  page.setDefaultTimeout(16000);
+  const button = (name, loc = page) => loc.getByRole('button', { name, exact: true }).first();
+  const click = name => button(name).click();
+  const capture = async name => {
+    if (process.env.EDITOR_SCREENSHOTS) {
+      await page.mouse.move(2, 2);
+      await page.screenshot({ path: 'output/workspace-' + name + '.png', scale: 'css' });
+    }
+  };
+  const download = async action => {
+    const [file] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), action()]);
+    return readFile(await file.path());
+  };
+  const saveSet = async () => JSON.parse(await download(() => page.keyboard.press('Control+s')));
+  const name = page.locator('#card-name');
+  const editType = choice => page.locator('.type-buttons').getByText(choice, { exact: true }).click();
+  const symbol = text => page.locator('#card-icon').getByRole('radio', { name: text });
+  const shelf = page.locator('.shelf');
+  await page.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' });
+  await name.fill('雾港新星');
+  await editType('魔法');
+  await symbol('速攻').check();
+  await editType('陷阱');
+  await symbol('反击').check();
+  await editType('魔法');
+  assert.ok(await symbol('速攻').isChecked());
+  await click('撤销');
+  assert.ok(await symbol('反击').isChecked());
+  await click('重做');
+  assert.ok(await symbol('速攻').isChecked());
+  await click('重置');
+  await name.fill('重新编辑');
+  await click('撤销');
+  assert.equal(await name.inputValue(), '青眼白龙');
+  await page.keyboard.press('Control+z');
+  assert.equal(await name.inputValue(), '雾港新星');
+  await page.keyboard.press('Control+Shift+z');
+  assert.equal(await name.inputValue(), '青眼白龙');
+  await click('撤销');
+  await click('个人卡库');
+  await shelf.getByLabel('分类', { exact: true }).fill('原创');
+  await click('保存新作品');
+  await shelf.locator('article').first().waitFor();
+  await click('收藏');
+  await shelf.locator('button[aria-pressed=true][aria-label="收藏"]').waitFor();
+  await page.keyboard.press('Escape');
+  await name.fill('第二版');
+  await click('个人卡库');
+  await button('保存新版本', shelf).click();
+  await button('保存新版本', shelf).click();
+  const versions = shelf.locator('article select');
+  await versions.locator('option').nth(1).waitFor({ state: 'attached' });
+  await versions.selectOption({ index: 1 });
+  await capture('works');
+  await button('打开', shelf).click();
+  await button('打开', shelf).click();
+  await shelf.waitFor({ state: 'hidden' });
+  assert.equal(await name.inputValue(), '雾港新星');
+  await click('个人卡库');
+  await click('自动草稿');
+  await shelf.locator('article').filter({ hasText: '第二版' }).waitFor();
+  await shelf.locator('article').filter({ hasText: '雾港新星' }).waitFor();
+  await page.keyboard.press('Escape');
+  await click('加入套卡');
+  const cards = page.locator('.card-entry');
+  const initial = await saveSet();
+  assert.equal(initial.cards.length, 4);
+  assert.equal(initial.cards[3].icon, 'quick-play');
+  await click('撤销');
+  assert.equal(await cards.count(), 3);
+  await click('重做');
+  assert.equal(await cards.count(), 4);
+  await cards.nth(3).press('Alt+ArrowUp');
+  assert.equal((await saveSet()).cards[2].name, '雾港新星');
+  await click('套卡总览');
+  await click('全选');
+  await page.getByLabel('按当前卡序连续编号').check();
+  await page.getByPlaceholder('GX01-SC').fill('GX01-SC');
+  await page.locator('.gallery .preview img.full').nth(3).waitFor();
+  await capture('cards');
+  await click('应用批量修改');
+  await page.locator('.set-dialog').waitFor({ state: 'hidden' });
+  const numbered = await saveSet();
+  assert.deepEqual(numbered.cards.map(c => c.package), ['GX01-SC001', 'GX01-SC002', 'GX01-SC003', 'GX01-SC004']);
+  await click('撤销');
+  assert.ok(!(await saveSet()).cards[0].package);
+  await click('重做');
+  await page.locator('.shelf-button[title="已存本机"]').waitFor();
+  await page.reload({ waitUntil: 'networkidle' });
+  await click('继续上次编辑');
+  await cards.nth(3).waitFor();
+  assert.ok(await button('撤销').isDisabled());
+  assert.deepEqual(await saveSet(), numbered);
+  await click('单卡编辑');
+  assert.equal(await name.inputValue(), '雾港新星');
+  await name.fill('只修改单卡');
+  await click('套卡制作');
+  assert.deepEqual(await saveSet(), numbered);
+  await page.locator('.export-controls .el-select').click();
+  await page.getByRole('option', { name: '0.5x', exact: true }).click();
+  await click('批量导出');
+  const zip = unzipSync(await download(() => click('打包 PNG 为 ZIP')));
+  assert.equal(Object.keys(zip).length, 4);
+  assert.ok(Object.keys(zip)[2].includes('雾港新星'));
+  assert.ok(Object.values(zip).every(value => value.length > 10000 && value[0] === 137));
+  await click('批量导出');
+  await click('A4 打印 / PDF');
+  await page.locator('.print-settings svg image').nth(3).waitFor({ state: 'attached' });
+  await capture('print');
+  const pdf = await PDFDocument.load(await download(() => click('下载 PDF')));
+  assert.equal(pdf.getPageCount(), 1);
+  assert.equal(Math.round(pdf.getPage(0).getWidth() * 25.4 / 72), 210);
+  await click('工作台设置');
+  await page.getByRole('radio', { name: '深色' }).check();
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('html.dark').count());
+  for (const width of [1440, 1060, 940, 768, 390, 340]) {
+    await page.setViewportSize({ width, height: 860 });
+    await page.waitForFunction(() => document.body.scrollWidth === window.innerWidth);
+    await page.waitForFunction(() => {
+      const list = document.querySelector('.card-list');
+      const box = list.getBoundingClientRect();
+      const current = list.querySelector('[aria-current]').getBoundingClientRect();
+      return current.left >= box.left - 1 && current.right <= box.right + 1;
+    });
+    await capture('dark-' + width);
+  }
+  assert.deepEqual(errors, []);
+  console.log('工作台撤销、个人卡库版本、自动恢复、套卡排序、连续编号、ZIP、PDF 和深色模式检查通过');
+} finally {
+  await browser?.close();
+  await server.close();
+}

@@ -17,7 +17,7 @@ export default {
   replaceSet: '此操作将替换当前套卡，请先保存需要保留的内容。',
   checkSet: '整套校对',
   exportSetPng: '整套导出 PNG',
-  sessionHint: '草稿仅在本页保留，请保存套卡后再离开。',
+  sessionHint: '草稿保存在本机。用「保存套卡」下载 JSON 备份。',
   renameCard: '联动改名',
   undoRename: '撤销改名',
   applyRename: '应用改名',

@@ -17,7 +17,7 @@ export default {
   replaceSet: '現在のセットが置き換わります。残したい内容は先に保存してください。',
   checkSet: 'セットを校正',
   exportSetPng: '全カードをPNG出力',
-  sessionHint: '下書きはこのページを閉じると消えます。移動する前にセットを保存してください。',
+  sessionHint: '下書きは端末内に保存されます。「セットを保存」でJSONをバックアップできます。',
   renameCard: 'カード名変更',
   undoRename: '名前を戻す',
   applyRename: '変更を適用',

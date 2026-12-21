@@ -17,7 +17,7 @@ export default {
   replaceSet: 'This will replace the current set. Save any changes you want to keep first.',
   checkSet: 'Check set',
   exportSetPng: 'Export set as PNGs',
-  sessionHint: 'Drafts only last while this page is open. Save the set before leaving.',
+  sessionHint: 'Drafts stay on this device. Use Save set for a JSON backup.',
   renameCard: 'Rename card',
   undoRename: 'Undo rename',
   applyRename: 'Apply rename',
