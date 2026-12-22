@@ -510,6 +510,20 @@ test('CompressText stretches rt letter spacing when ruby is much wider than rt',
   assert.ok(rtItem.rt.rtLeaf.letterSpacing > 0);
 });
 
+test('极长注音和不可拆分的正文都落在实际排版宽度内', () => {
+  const name = new NewCompressText({
+    ...baseConfig, singleLine: true, text: '[龍(ブルーアイズ・ホワイト・ドラゴン)]',
+  });
+  const { ruby, rt } = name.flatItemList[0];
+  assert.ok(rt.width * rt.rtLeaf.scaleX <= ruby.width + name.getPaddingWidth(ruby) + 0.01);
+  const effect = new NewCompressText({
+    ...baseConfig, fitHeight: true, height: 100, text: '[' + '龍'.repeat(40) + '(りゅう)]',
+  });
+  assert.equal(effect.currentLine, 0);
+  assert.ok(Math.abs(effect.bounds.width - effect.width) < 0.01);
+  assert.equal(effect.group.scaleX, effect.group.scaleY);
+});
+
 test('CompressText respects explicit rtFontScaleX without extra compression logic', () => {
   const instance = new NewCompressText({
     ...baseConfig,

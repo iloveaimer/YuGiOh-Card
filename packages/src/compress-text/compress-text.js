@@ -74,6 +74,8 @@ export class CompressText extends Group {
       lineHeight: baseLineHeight,
       letterSpacing: 0,
       wordSpacing: 0,
+      singleLine: false, // 卡名按排版后的整行宽度收窄，保留字高
+      fitHeight: false, // 效果文按可用高度调整字号并重排，保留字形比例
       firstLineCompress: false,
       textAlign: 'justify',
       textJustifyLast: false,
@@ -200,6 +202,7 @@ export class CompressText extends Group {
     const list = [];
     let bold = false;
     let rawText = String(this.text);
+    if (this.singleLine) rawText = rawText.replace(/[\r\n]+/g, ' ');
     if (this.normalize) {
       rawText = normalizeCardText(rawText);
     }
@@ -640,7 +643,7 @@ export class CompressText extends Group {
     this.rubyList.forEach(ruby => {
       this.createRubyLeaf(ruby);
     });
-    this.applyOverflowFallback();
+    if (!this.singleLine) this.applyOverflowFallback();
     this.rubyList.forEach(ruby => {
       this.group.add(ruby.rubyLeaf);
     });
@@ -785,7 +788,7 @@ export class CompressText extends Group {
   getFirstLineScale() {
     const firstNewlineRubyList = this.newlineList[0].map(itemList => itemList.map(item => item.ruby)).flat();
     let firstNewlineTotalWidth = 0;
-    let maxWidth = this.width;
+    let maxWidth = this.layoutWidth;
 
     firstNewlineRubyList.forEach(ruby => {
       firstNewlineTotalWidth += ruby.originalWidth;
@@ -863,6 +866,46 @@ export class CompressText extends Group {
     return best;
   }
 
+  // 等比调整正文、注音、行距和字距。换行时用反算的可用宽度，复用已测量的字形。
+  get layoutWidth() {
+    return this.fitHeight ? this.width / this.group.scaleX : this.width;
+  }
+
+  fitEffectText() {
+    const layout = ratio => {
+      this.group.scaleX = this.group.scaleY = ratio;
+      if (this.firstLineCompress && this.width) this.firstLineTextScale = this.getFirstLineScale();
+      this.updateTextScale();
+      return !exceedsHeight(this.getLayoutHeight() * ratio, this.height);
+    };
+
+    // 注音可能增加占位，二次排版也要从用户指定的字号开始。
+    if (this.group.scaleX !== 1 || this.firstLineCompress) layout(1);
+    if (!this.rubyList.length) return;
+
+    // 带注音的词不能从中间断开，单个词就占满一行时还需要约束实际宽度。
+    let upper = 1;
+    if (this.width) {
+      for (const items of this.parseList) {
+        const width = this.getItemWidth(items);
+        if (width > this.width) upper = Math.min(upper, this.width / width);
+      }
+    }
+    if (upper === 1 && !exceedsHeight(this.getLayoutHeight(), this.height)) return;
+
+    // 硬换行不能合并。先试其限定的最大字号，再按真实换行结果找能放下的最大值。
+    upper = Math.min(upper, this.height / (this.newlineList.length * this.getLineHeight()));
+    if (upper < 1 && layout(upper)) return;
+    let low = this.height / this.getLayoutHeight();
+    let high = upper;
+    while (high - low > 0.002) {
+      const mid = (low + high) / 2;
+      if (layout(mid)) low = mid;
+      else high = mid;
+    }
+    layout(low);
+  }
+
   // 压缩与对齐
 
   /**
@@ -875,6 +918,10 @@ export class CompressText extends Group {
    * 当开启 autoSmallSize 且缩放过小时，会切换到 smallFontSize 再重新计算。
    */
   compressRuby() {
+    if (this.fitHeight && this.height) {
+      this.fitEffectText();
+      return;
+    }
     // 首行压缩
     if (this.firstLineCompress && this.width) {
       this.firstLineTextScale = this.getFirstLineScale();
@@ -928,7 +975,7 @@ export class CompressText extends Group {
     const lastRubyLeaf = lastRuby.rubyLeaf;
     const lastPaddingRight = lastRuby.paddingRight || 0;
 
-    return this.width - lastRubyLeaf.x - lastRuby.width - lastPaddingRight;
+    return this.layoutWidth - lastRubyLeaf.x - lastRuby.width - lastPaddingRight;
   }
 
   /**
@@ -1149,8 +1196,9 @@ export class CompressText extends Group {
    * @returns {boolean} 是否需要换行。
    */
   shouldWrapItemList(itemList, itemWidth) {
+    if (this.singleLine) return false;
     const hasBreak = itemList.some(item => item.ruby.text === '\n');
-    const isOverWidth = this.width && this.currentX && this.currentX + itemWidth > this.width;
+    const isOverWidth = this.width && this.currentX && this.currentX + itemWidth > this.layoutWidth;
 
     return hasBreak || isOverWidth;
   }
@@ -1369,7 +1417,9 @@ export class CompressText extends Group {
   compressRtToRubyWidth(context) {
     const { ruby, rt, rtLeaf, rubyWidth } = context;
 
-    if (rubyWidth / rt.width < rtCompressRate) {
+    // 卡名和效果框的二次排版已用尽补白，长读音必须落在当前词内。
+    const padded = (this.singleLine || this.fitHeight) && ruby.paddingLeft;
+    if (rubyWidth / rt.width < rtCompressRate && !padded) {
       const widen = rtCompressRate * rt.width - rubyWidth;
       rtLeaf.scaleX = rtCompressRate;
       ruby.paddingLeft = Math.min(widen / 2, rubyPaddingMax);
@@ -1474,7 +1524,11 @@ export class CompressText extends Group {
       this.bounds.width = Math.max(this.bounds.width, lastRubyLeaf.x + lastRuby.width + lastPaddingRight);
     });
     this.bounds.height = this.getLayoutHeight();
-    this.bounds.width *= this.scaleX;
-    this.bounds.height *= this.scaleY;
+    // 此时粗体、注音的补白和字体加载后的实际字宽均已确定。
+    if (this.singleLine && this.width && this.bounds.width > this.width) {
+      this.group.scaleX = this.width / this.bounds.width;
+    }
+    this.bounds.width *= this.scaleX * this.group.scaleX;
+    this.bounds.height *= this.scaleY * this.group.scaleY;
   }
 }

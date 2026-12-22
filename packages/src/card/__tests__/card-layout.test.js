@@ -48,6 +48,83 @@ test('长英文卡名在字号范围内始终为一行，种族行和正文不�
   assert.equal(card.spellTrapLeaf.children[0].fontSize, 88);
 });
 
+test('三套模板按实际字宽压缩长卡名，保持单行和原字高', async t => {
+  for (const Card of [YugiohCard, YugiohSeries2Card, RushDuelCard]) {
+    const card = await render(t, Card, { name: '青眼白龙', attribute: 'light' });
+    const leaf = card.nameLeaf;
+    const originalHeight = leaf.bounds.height;
+    for (const name of ['混沌虚数No.1000 梦幻虚光神 源数天灵·源数天地', '★'.repeat(23), 'WWW'.repeat(15), '龙\r\n龙']) {
+      card.setData({ name });
+      assert.equal(leaf.currentLine, 0);
+      assert.equal(leaf.bounds.height, originalHeight);
+      assert.equal(leaf.group.scaleY, 1);
+      const box = leaf.group.getBounds('content', 'world');
+      assert.ok(box.x + box.width < card.attributeLeaf.x);
+      if (!name.includes('\n')) assert.ok(Math.abs(box.width - leaf.width) < 1);
+      assert.equal(card.data.name, name);
+    }
+    card.setData({ name: '青眼白龙' });
+    assert.equal(leaf.group.scaleX, 1);
+  }
+});
+
+test('注音标记不占卡名宽度，短名的对齐按实际绘制位置生效', async t => {
+  for (const Card of [YugiohCard, YugiohSeries2Card]) {
+    const card = await render(t, Card, {
+      language: 'jp', name: '[青眼(ブルーアイズ)]の[白龍(ホワイト・ドラゴン)]',
+    });
+    const leaf = card.nameLeaf;
+    assert.equal(leaf.group.scaleX, 1);
+    assert.equal(leaf.currentLine, 0);
+    for (const [align, offset] of [['left', 0], ['center', 0.5], ['right', 1]]) {
+      card.setData({ align });
+      const box = leaf.group.getBounds('content', 'world');
+      assert.ok(Math.abs(box.x - leaf.x - (leaf.width - box.width) * offset) < 1);
+    }
+  }
+});
+
+test('硬换行和连续长文在导出前直接适配效果框，删短后恢复手动字号', async t => {
+  for (const Card of [YugiohCard, YugiohSeries2Card, RushDuelCard]) {
+    const card = await render(t, Card, {
+      monsterType: '龙族/效果', atkBar: true, descriptionZoom: 1.1,
+    });
+    for (const type of ['monster', 'spell', 'trap']) {
+      for (const description of ['①：效果。\n'.repeat(12).trim(), '从卡组把1张卡加入手卡。'.repeat(33)]) {
+        card.setData({ type, description });
+        const leaf = card.descriptionLeaf;
+        const box = leaf.group.getBounds('content', 'world');
+        const bottom = Card === RushDuelCard ? 1890 : Card === YugiohCard && type === 'monster' ? 1839 : 1900;
+        assert.ok(box.y + box.height <= bottom + 0.01);
+        assert.ok(leaf.bounds.width <= leaf.width + 0.01);
+        assert.equal(leaf.group.scaleX, leaf.group.scaleY);
+        assert.equal(leaf.textScale, 1);
+        assert.equal(card.data.descriptionZoom, 1.1);
+        assert.equal(card.data.description, description);
+      }
+    }
+    card.setData({ description: '抽一张卡。' });
+    assert.equal(card.descriptionLeaf.group.scaleX, 1);
+    assert.equal(card.descriptionLeaf.fontScale, 1.1);
+  }
+});
+
+test('灵摆与怪兽各自按框重排，手动字号联动值不受影响', async t => {
+  const long = '①：从卡组抽一张卡。\n'.repeat(9);
+  const card = await render(t, YugiohCard, {
+    type: 'pendulum', pendulumDescription: long, description: '怪兽效果', pendulumDescriptionZoom: null,
+  });
+  const main = card.descriptionLeaf;
+  const pendulum = card.pendulumDescriptionLeaf;
+  assert.ok(pendulum.group.scaleX < 1 && pendulum.bounds.height <= 200.01);
+  assert.equal(main.group.scaleX, 1);
+  card.setData({ description: long, pendulumDescription: '灵摆效果' });
+  assert.equal(pendulum.group.scaleX, 1);
+  assert.ok(main.group.scaleX < 1 && main.y + main.bounds.height <= 1839.01);
+  assert.equal(card.data.pendulumDescriptionZoom, null);
+  assert.equal(card.data.descriptionZoom, 1);
+});
+
 test('星光体使用注音读法和全角符号，长数值不会遮住攻守标记', async t => {
   const card = await render(t, YugiohCard, {
     language: 'astral', name: '[封印(ふういん)]されし', monsterType: 'マホウツカイゾク/コウカ',

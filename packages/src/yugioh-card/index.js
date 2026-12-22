@@ -162,6 +162,7 @@ export class YugiohCard extends Card {
       text: this.displayText(this.data.name, name),
       fontFamily: name.fontFamily,
       fontSize: name.fontSize,
+      singleLine: true,
       letterSpacing: name.letterSpacing || 0,
       wordSpacing: name.wordSpacing || 0,
       textAlign: this.data.align || 'left',
@@ -172,10 +173,7 @@ export class YugiohCard extends Card {
       rtFontSize: name.rtFontSize,
       rtTop: name.rtTop,
       rtColor: this.autoNameColor,
-      // 英文卡名单行横向压缩，保持字高，避免切换小字号后换成两行。
       firstLineCompress: this.data.language === 'en',
-      autoSmallSize: this.data.language !== 'en',
-      smallFontSize: Math.round(name.fontSize * 0.72),
       width: this.showAttribute ? 1033 : 1161,
       height: 200,
       x: 116,
@@ -361,6 +359,7 @@ export class YugiohCard extends Card {
       fontFamily: pendulumDescription.fontFamily,
       fontSize: pendulumDescription.fontSize,
       fontScale: this.data.pendulumDescriptionZoom ?? this.data.descriptionZoom,
+      fitHeight: true,
       strokeWidth: this.data.descriptionWeight,
       lineHeight: pendulumDescription.lineHeight,
       letterSpacing: pendulumDescription.letterSpacing || 0,
@@ -369,7 +368,7 @@ export class YugiohCard extends Card {
       rtStrokeWidth: this.data.descriptionWeight,
       rtTop: pendulumDescription.rtTop,
       width: 950,
-      height: 230,
+      height: 200,
       x: 221,
       y: pendulumDescription.top,
       visible: this.data.type === 'pendulum',
@@ -482,16 +481,9 @@ export class YugiohCard extends Card {
       fontFamily = 'ygo-en-italic';
     }
 
-    let height = 440;
-    if (!['spell', 'trap'].includes(this.data.type)) {
-      if (this.showEffect) {
-        height -= effectHeight;
-      }
-      if (this.data.atkBar) {
-        // ATK/DEF 文字与底图从 y=1839 起，效果文本必须在它上方结束
-        height -= 129;
-      }
-    }
+    // 各语言种族行的起点和高度不同。正文止于攻守栏或文字框底线之前。
+    const top = effect.top + effectHeight;
+    const bottom = this.showAtkDefLink ? 1839 : 1900;
 
     this.leaf('descriptionLeaf', CompressText).set({
       text: this.displayText(this.data.description, description),
@@ -507,12 +499,11 @@ export class YugiohCard extends Card {
       rtFontSize: description.rtFontSize,
       rtStrokeWidth: this.data.descriptionWeight,
       rtTop: description.rtTop,
-      autoSmallSize: !!description.smallFontSize,
-      smallFontSize: description.smallFontSize,
+      fitHeight: true,
       width: 1175,
-      height,
+      height: bottom - top,
       x: 109,
-      y: effect.top + effectHeight,
+      y: top,
       zIndex: 30,
     });
   }
