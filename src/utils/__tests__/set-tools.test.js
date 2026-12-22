@@ -65,6 +65,10 @@ test('校对估算排版、标点和装饰框尺寸，跳过隐藏的灵摆效�
   const size = { width: 1054, height: 1054 };
   assert.deepEqual(reviewCard(card, size), []);
   assert.deepEqual(reviewCard({ ...card, type: 'pendulum' }, size), ['checkSmallArt', 'checkPendulumFit']);
+  const lines = count => Array(count).fill('发动。').join('\n');
+  assert.deepEqual(reviewCard({ ...card, monsterType: '龙族/效果', atkBar: true, description: lines(7) }), ['checkBodyFit']);
+  assert.deepEqual(reviewCard({ ...card, type: 'spell', description: lines(9) }), ['checkBodyFit']);
+  assert.deepEqual(reviewCard({ ...card, type: 'pendulum', pendulumDescription: lines(5) }), ['checkPendulumFit']);
   assert.deepEqual(reviewCard({ ...card, image: 'data:image/svg+xml,...' }, { width: 56, height: 56 }), []);
   assert.deepEqual(reviewCard(card, { failed: true }), ['checkArtFailed']);
   assert.deepEqual(reviewCard({ ...card, description: '「未闭合' }), ['checkPunctuation']);

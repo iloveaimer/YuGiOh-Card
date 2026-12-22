@@ -68,6 +68,8 @@ export default {
   linkScales: 'Link left and right scales',
   pendulumSize: 'Pendulum size',
   syncFontSize: 'Match effect text size',
+  fittedText: 'Text resized to {size} to fit.',
+  denseTextHint: 'For easier reading in print, shorten the text or remove line breaks.',
   insertSymbol: 'Insert symbol',
   wrapSelection: 'Wrap selected text',
   imageHint: 'Drop an image onto the page or paste it outside a text field.',

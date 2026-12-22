@@ -68,6 +68,8 @@ export default {
   linkScales: '联动左右刻度',
   pendulumSize: '灵摆字号',
   syncFontSize: '跟随效果字号',
+  fittedText: '已自动缩小，卡面字号为 {size}。',
+  denseTextHint: '印刷时字可能偏小，建议精简文字或减少换行。',
   insertSymbol: '插入符号',
   wrapSelection: '用括号包住选中文本',
   imageHint: '可将图片拖入页面，或在输入框外粘贴图片。',

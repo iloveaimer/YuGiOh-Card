@@ -311,6 +311,16 @@ try {
   assert.deepEqual(await readCard(), draft);
   await button('重置').click();
   assert.deepEqual(await readCard(), blueEyes);
+  const effect = page.locator('#card-effect');
+  const longEffect = Array.from({ length: 12 }, (_, i) => (i + 1) + '：抽一张卡。').join('\n');
+  await effect.fill(longEffect);
+  await page.locator('.fit-note').getByText(/印刷/).waitFor();
+  const fittedCard = await readCard();
+  assert.equal(fittedCard.description, longEffect);
+  assert.equal(fittedCard.descriptionZoom, blueEyes.descriptionZoom);
+  await effect.fill(blueEyes.description);
+  await page.locator('.fit-note').waitFor({ state: 'hidden' });
+  assert.deepEqual(await readCard(), blueEyes);
   for (const [choice, template] of [['超速决斗', 'rush-duel'], ['2期', 'yugioh-series-2']]) {
     await button(choice).click();
     await chooseType('魔法');

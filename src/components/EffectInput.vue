@@ -22,6 +22,10 @@
         {{ symbol }}
       </button>
     </div>
+    <small v-if="fittedZoom" class="fit-note">
+      {{ t('fittedText').replace('{size}', Math.round(fittedZoom * 100) + '%') }}
+      <span v-if="fittedZoom < 0.6">{{ t('denseTextHint') }}</span>
+    </small>
   </div>
 </template>
 
@@ -30,6 +34,7 @@ import { ref } from 'vue';
 import { t } from '@/i18n';
 
 defineOptions({ inheritAttrs: false });
+defineProps({ fittedZoom: Number });
 const text = defineModel({ type: String });
 const emit = defineEmits(['input']);
 const input = ref(null);
@@ -54,6 +59,14 @@ function insert(symbol) {
 <style scoped>
 .effect-input {
   width: 100%;
+}
+
+.fit-note {
+  display: block;
+  margin-top: 6px;
+  color: var(--secondary-ink);
+  line-height: 1.5;
+  font-size: 12px;
 }
 
 .symbols {

@@ -72,7 +72,8 @@ function denseEffect(card, text, pendulum) {
   const size = 36 * (zoom || 1);
   const width = pendulum ? 950 : 1175;
   const monster = ['monster', 'pendulum'].includes(card.type);
-  const height = pendulum ? 230 : monster ? 440 - (card.atkBar ? 60 : 0) - (card.monsterType ? 53 : 0) : 440;
+  const bottom = monster && card.atkBar ? 1839 : 1900;
+  const height = pendulum ? 200 : bottom - 1528 - (monster && card.monsterType ? 53 : 0);
   const lines = text.split(/\r\n?|\n/).reduce((count, line, i) => count +
     (card.firstLineCompress && !i && !pendulum ? 1 : Math.max(1, Math.ceil(textWidth(line) * (size + 2) / width))), 0);
   return lines * size * 1.2 > height;

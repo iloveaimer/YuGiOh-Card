@@ -945,6 +945,7 @@
               <EffectInput
                 id="card-pendulumDescription"
                 v-model="formData.pendulumDescription"
+                :fitted-zoom="pendulumFit"
                 :rows="2"
                 :placeholder="t('pendulumDescPlaceholder')"
                 @input="scheduleUpdate()"
@@ -1002,6 +1003,7 @@
               <EffectInput
                 id="card-effect"
                 v-model="formData.description"
+                :fitted-zoom="descriptionFit"
                 :rows="3"
                 :placeholder="t('effectPlaceholder')"
                 @input="scheduleUpdate()"
@@ -1206,6 +1208,7 @@ import {
 } from '@element-plus/icons-vue';
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, toRaw, watch } from 'vue';
 import { ElMessage } from 'element-plus';
+import { RenderEvent } from 'leafer-unified';
 import { FieldCenterCard, RushDuelCard, YugiohBackCard, YugiohCard, YugiohSeries2Card } from 'yugioh-card';
 import license from '../../LICENSE?raw';
 import { version } from '../../package.json';
@@ -1259,6 +1262,14 @@ const setInput = ref(null);
 
 const card = ref(null);
 const cardLeaf = shallowRef(null);
+// 只显示当前卡面实际使用的字号，不把自动适配值写回草稿或撤销历史。
+const descriptionFit = ref(null);
+const pendulumFit = ref(null);
+const fittedZoom = leaf => leaf?.group?.scaleY < 0.995 ? leaf.fontScale * leaf.group.scaleY : null;
+const reportTextFit = () => {
+  descriptionFit.value = fittedZoom(cardLeaf.value?.descriptionLeaf);
+  pendulumFit.value = fittedZoom(cardLeaf.value?.pendulumDescriptionLeaf);
+};
 const exportScale = ref(3);
 const pngSize = computed(() => {
   if (!cardLeaf.value) return null;
@@ -1571,7 +1582,6 @@ onBeforeUnmount(() => {
     clearTimeout(updateTimer);
     updateTimer = null;
   }
-  clearTimeout(fitTimer);
   if (sliderFrame) {
     cancelAnimationFrame(sliderFrame);
     sliderFrame = 0;
@@ -1654,6 +1664,7 @@ const mountDraft = (cardType, draft) => {
   const { Card, demo } = getCardEntry(cardType);
   replaceForm(draft?.data || demo, draft?.original, draft?.lastLookup, draft?.choices);
   cardLeaf.value = new Card({ view: card.value, data: buildCardData(), resourcePath });
+  cardLeaf.value.leafer.on(RenderEvent.END, reportTextFit);
   resetZoom();
 };
 const changeCard = cardType => {
@@ -1823,32 +1834,6 @@ const updateCard = () => {
   }
   setJsonText();
 };
-
-// 效果文本超出效果框时按实际排版高度回调缩放比。
-// 渲染层的 autoSmallSize 只在行数估算超限时触发，对段落换行多的文本会漏判。
-let fitting = false;
-const fitDescription = () => {
-  if (fitting) return;
-  const leaf = cardLeaf.value?.descriptionLeaf;
-  if (!leaf?.height || !leaf.bounds) return;
-  const overflow = leaf.bounds.height - leaf.height;
-  if (overflow <= 1) return;
-  const current = formData.descriptionZoom || 1;
-  const next = Math.max(0.6, Math.floor((current * leaf.height / leaf.bounds.height) * 100) / 100);
-  if (next >= current) return;
-  fitting = true;
-  formData.descriptionZoom = next;
-  updateCard();
-  fitting = false;
-};
-
-// 手动编辑效果文本同样可能撑破效果框，停顿后再校正一次；
-// 只跟着文本变，避免覆盖用户自己拖动字号滑块的结果。
-let fitTimer = 0;
-watch(() => formData.description, () => {
-  clearTimeout(fitTimer);
-  fitTimer = setTimeout(fitDescription, 400);
-});
 
 // 异画：ygotoken 同一 cid 下可能有多张插画，切换时改写 image 地址。
 const artworkCid = ref(0);
@@ -2231,12 +2216,9 @@ const search = async (source, selectedPassword) => {
     originalArt.value = '';
     if (isYugioh.value) {
       formData.pendulumScaleRight = null;
-      formData.pendulumDescriptionZoom = null;
     }
     // 先留空，探测出可用地址再写入：直接写 ygotoken 会让新卡先加载失败一次并弹出提示。
     Object.assign(formData, result.data, { image: '' });
-    // 上一张卡可能因文本过长被自动缩小过，新卡从默认字号重新排版
-    formData.descriptionZoom = 1;
     const imageCandidates = buildCardImageCandidates({
       cid: result.cid,
       password: formData.password,
@@ -2259,8 +2241,6 @@ const search = async (source, selectedPassword) => {
     previousCard.value = previous;
     if (source === 'name') nameSearchKeyword.value = '';
     updateCard();
-    // 检索到的效果文本可能超出效果框，按实际排版高度收缩一次
-    fitDescription();
     // 异画候选随检索直接渲染，由缩略图自身的加载结果决定去留
     artworkCid.value = result.cid || 0;
     ElMessage.success(formData.name);

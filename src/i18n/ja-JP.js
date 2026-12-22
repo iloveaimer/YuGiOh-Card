@@ -68,6 +68,8 @@ export default {
   linkScales: '左右のスケールを連動',
   pendulumSize: 'P効果の文字サイズ',
   syncFontSize: '効果の文字サイズに合わせる',
+  fittedText: '枠に収まるように文字サイズを {size} に縮小しました。',
+  denseTextHint: '印刷時に読みにくい場合は、文章を短くするか改行を減らしてください。',
   insertSymbol: '記号を挿入',
   wrapSelection: '選択範囲を囲む',
   imageHint: '画像をページにドロップするか、入力欄の外で貼り付けてください。',
