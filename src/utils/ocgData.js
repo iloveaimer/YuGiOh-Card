@@ -146,9 +146,9 @@ export function fromYgocdb(record, lang, nameSource) {
     icon: cardIcon(type, SPELL_TRAP_ICONS[iconKey]),
     description: (text.desc || '').trim(),
     pendulumDescription: pendulum ? (text.pdesc || '').trim() : '',
-    // 左刻度在 bit 16-23，右刻度在 bit 24-31；两侧相同时百鸽也会分别填值。
-    pendulumScale: pendulum ? (data.level >> 16) & 0xff : 0,
-    pendulumScaleRight: pendulum ? ((data.level >> 24) & 0xff) || null : null,
+    // YGOPro 的 level 高两字节依次为左、右刻度。0 是有效值，null 才表示联动。
+    pendulumScale: pendulum ? data.level >>> 24 : 0,
+    pendulumScaleRight: pendulum ? (data.level >>> 16) & 0xff : null,
     pendulumType: pendulum ? toPendulumType(cardType) : 'normal-pendulum',
   };
 }
