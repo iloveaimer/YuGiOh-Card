@@ -816,10 +816,8 @@
               v-model:original="originalArt"
               :aspect="artworkAspect"
               :variants="artworkVariants"
-              :variant-index="artworkIndex"
               @pending="cancelSearch"
               @change="updateCard"
-              @select-variant="selectArtwork"
             />
           </template>
 
@@ -1533,7 +1531,7 @@ const resetZoom = () => {
 
 // 默认示例卡（青眼白龙）各语言的完整数据，切换语言时同步切换（避免中文文本用英文字体渲染乱码）
 // 切换语言只替换上次由卡库填入且未手改的文字，保留裁剪、刻度和其他自定义项。
-let lastLookup;
+const lastLookup = shallowRef();
 function translateFields(previous, next) {
   for (const key of ['name', 'monsterType', 'description', 'pendulumDescription']) {
     if (formData[key] === previous[key] && next[key]) formData[key] = next[key];
@@ -1543,7 +1541,7 @@ function translateFields(previous, next) {
 const changeLanguage = lang => {
   if (formData.font !== 'custom' && !Object.hasOwn(fontOptions.value, formData.font)) formData.font = '';
   const password = String(formData.password || '').trim();
-  if (lastLookup?.password === password) {
+  if (lastLookup.value?.password === password) {
     updateCard();
     search('language');
     return;
@@ -1587,8 +1585,6 @@ onBeforeUnmount(() => {
     sliderFrame = 0;
   }
   cancelSearch();
-  // 卸载后卡图回退的结果不再写回
-  imageResolveToken += 1;
   window.removeEventListener('paste', onPaste);
   window.removeEventListener('keydown', onShortcut);
   previewObserver?.disconnect();
@@ -1614,7 +1610,7 @@ let typeChoices = {};
 const replaceForm = (data, original = '', lookupData, choices = {}) => {
   cancelSearch();
   typeChoices = choices;
-  lastLookup = lookupData;
+  lastLookup.value = lookupData;
   artworkRevision.value++;
   originalArt.value = original;
   clearTimeout(updateTimer);
@@ -1626,7 +1622,7 @@ const replaceForm = (data, original = '', lookupData, choices = {}) => {
 };
 
 // 单卡的五份草稿与套卡互相独立，裁剪原图和检索上下文不写入文件。
-const readDraft = () => ({ data: { ...toRaw(formData) }, original: originalArt.value, lastLookup, choices: typeChoices });
+const readDraft = () => ({ data: { ...toRaw(formData) }, original: originalArt.value, lastLookup: lastLookup.value, choices: typeChoices });
 // 替换后可立即撤销。后续编辑或切换卡片时失效，避免把旧内容写入另一张卡。
 const previousCard = shallowRef(null);
 let editRevision = 0;
@@ -1835,33 +1831,18 @@ const updateCard = () => {
   setJsonText();
 };
 
-// 异画：ygotoken 同一 cid 下可能有多张插画，切换时改写 image 地址。
-const artworkCid = ref(0);
-
-// 高亮项由图片地址反推，切卡或恢复草稿后不会和实际卡图脱节
-const artworkIndex = computed(() => {
-  const hit = formData.image?.match(/\/altered\/webp\/\d+-(\d+)\.webp/);
-  return hit ? Number(hit[1]) : 0;
-});
-
+// 原画和异画归属当前草稿，切卡与撤销时一起还原。原画可能来自备用图源。
 const artworkVariants = computed(() => {
-  if (!artworkCid.value) return [];
+  const { cid, artwork, password } = lastLookup.value || {};
+  if (!cid || password !== formData.password) return [];
   // 预渲染一批候选，由缩略图自身 onerror 剔除不存在的编号。
   // 逐个探测会被 weserv 首次回源拖到超时，反而误判成没有异画。
   return Array.from({ length: 9 }, (_, index) => ({
     index,
-    url: buildArtworkUrl(artworkCid.value, index, import.meta.env.DEV),
+    url: index === 0 && artwork ? artwork : buildArtworkUrl(cid, index, import.meta.env.DEV),
     label: index === 0 ? t('artworkOriginal') : `${t('artworkVariant')} ${index}`,
   }));
 });
-
-const selectArtwork = index => {
-  if (index === artworkIndex.value) return;
-  const url = buildArtworkUrl(artworkCid.value, index, import.meta.env.DEV);
-  if (!url) return;
-  formData.image = url;
-  updateCard();
-};
 
 const resetCard = () => {
   const previous = readDraft();
@@ -2132,46 +2113,27 @@ const toggleArrow = val => {
   updateCard();
 };
 
-// 构建 ygotoken 卡图 URL（三环境：DEV 代理 / HTTPS 用 weserv 桥接 / HTTP·EXE 直连）
 function getYgotokenImageUrl(cid) {
-  if (!cid) return '';
-  if (import.meta.env.DEV) {
-    // 开发环境：Vite 代理转发到 ygotoken，避免 CORS
-    return `/ygotoken-img/webp/${cid}.webp`;
-  }
-  // 其余环境统一经 weserv：直连源不带 CORS 头，图片能显示但画不进 canvas
-  return `https://images.weserv.nl/?url=www.ygotoken.com/images/webp/${cid}.webp`;
+  return buildArtworkUrl(cid, 0, import.meta.env.DEV);
 }
 
-// 探测卡图能否真正加载，供多源回退使用；超时按不可用处理，避免卡住后续候选。
-const probeImage = url => new Promise(resolve => {
-  const img = new Image();
-  let settled = false;
-  const finish = ok => {
-    if (settled) return;
-    settled = true;
-    clearTimeout(timer);
-    img.onload = null;
-    img.onerror = null;
-    resolve(ok);
-  };
-  const timer = setTimeout(() => {
-    // 超时后中断仍在进行的下载，避免占用连接
-    img.src = '';
-    finish(false);
-  }, 8000);
-  img.onload = () => finish(true);
-  img.onerror = () => finish(false);
-  img.src = url;
-});
+// 同时核对跨域读取和图片解码。只有明确的 404 才能视为未收录。
+const probeImage = async (url, signal) => {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) });
+    if (response.status === 404) return false;
+    if (!response.ok) return null;
+    const bitmap = await createImageBitmap(await response.blob());
+    bitmap.close();
+    return true;
+  } catch {
+    return null;
+  }
+};
 
 const lookup = createCardSearch(import.meta.env.DEV
   ? '/ygotoken-api/api/cards'
   : window.location.protocol === 'https:' ? 'https://www.ygotoken.com/api/cards' : 'http://www.ygotoken.com/api/cards');
-
-// 卡图回退探测独立于检索中止：updateCard() 会取消 currentSearch，
-// 若复用同一个 AbortSignal，回退刚发起就被中止。
-let imageResolveToken = 0;
 
 const search = async (source, selectedPassword) => {
   if (updateTimer) updateCard();
@@ -2198,8 +2160,8 @@ const search = async (source, selectedPassword) => {
       return;
     }
     if (silent) {
-      translateFields(lastLookup, result.data);
-      lastLookup = result.data;
+      translateFields(lastLookup.value, result.data);
+      lastLookup.value = { ...lastLookup.value, ...result.data };
       updateCard();
       return;
     }
@@ -2208,41 +2170,25 @@ const search = async (source, selectedPassword) => {
       ElMessage.warning(t('unsupportedFrame'));
       return;
     }
-    // 卡密、卡名、属性和卡图一起提交，避免慢响应把两次搜索的内容拼在一起。
-    const previous = readDraft();
-    typeChoices = {};
-    lastLookup = result.data;
-    artworkRevision.value++;
-    originalArt.value = '';
-    if (isYugioh.value) {
-      formData.pendulumScaleRight = null;
-    }
-    // 先留空，探测出可用地址再写入：直接写 ygotoken 会让新卡先加载失败一次并弹出提示。
-    Object.assign(formData, result.data, { image: '' });
+    // 查卡和探图共用一次取消信号。两者都完成后只写一次历史，切卡不会收到旧图。
     const imageCandidates = buildCardImageCandidates({
       cid: result.cid,
-      password: formData.password,
+      password: result.data.password,
       dev: import.meta.env.DEV,
     });
-    const imageToken = ++imageResolveToken;
-    resolveCardImage(imageCandidates, probeImage).then(url => {
-      // 探测期间可能已切换卡片，过期结果不再写回
-      if (imageToken !== imageResolveToken) return;
-      // 用户在等待期间手动设置过图片，不覆盖
-      if (formData.image !== '') return;
-      if (!url) {
-        // 所有来源都取不到时明确告知，而不是留一个空卡框
-        ElMessage.warning(t('noImage'));
-        return;
-      }
-      formData.image = url;
-      updateCard();
-    });
+    const image = await resolveCardImage(imageCandidates, probeImage, controller.signal);
+    if (controller.signal.aborted) return;
+    const previous = readDraft();
+    typeChoices = {};
+    lastLookup.value = { ...result.data, cid: result.cid, artwork: image };
+    artworkRevision.value++;
+    originalArt.value = '';
+    if (isYugioh.value) formData.pendulumScaleRight = null;
+    Object.assign(formData, result.data, { image });
     previousCard.value = previous;
     if (source === 'name') nameSearchKeyword.value = '';
     updateCard();
-    // 异画候选随检索直接渲染，由缩略图自身的加载结果决定去留
-    artworkCid.value = result.cid || 0;
+    if (!image) ElMessage.warning(t('noImage'));
     ElMessage.success(formData.name);
   } catch {
     if (!silent && !controller.signal.aborted) {
@@ -2263,7 +2209,7 @@ watch(() => jsonData.value, newVal => {
   if (!jsonEditorOpen.value || newVal === jsonSnapshot) return;
   try {
     const data = readCardFile(JSON.parse(newVal), getCardEntry(form.card).demo);
-    replaceForm(data, data.image === formData.image ? originalArt.value : '', lastLookup);
+    replaceForm(data, data.image === formData.image ? originalArt.value : '', lastLookup.value);
     cardLeaf.value?.setData(buildCardData());
   } catch {
     // 编辑过程中暂时无效的 JSON 不影响当前预览。

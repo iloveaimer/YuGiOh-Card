@@ -42,14 +42,18 @@ try {
         data: { type: 0x800021, level: 7, race: 8192 },
         cn_name: url.includes('22222222') ? '查询结果' : '已过期',
         jp_name: '検索結果',
-        cid: 21,
+        cid: url.includes('22222222') ? 21 : 22,
       },
     });
   });
-  await page.route('**://www.ygotoken.com/**', route => route.fulfill({
-    path: 'src/assets/image/blue-eyes.jpg',
-    headers: { 'access-control-allow-origin': '*' },
-  }));
+  const slowImage = Promise.withResolvers();
+  await page.route('**://images.weserv.nl/**', async route => {
+    if (route.request().url().endsWith('/22.webp')) await slowImage.promise;
+    return route.fulfill({
+      path: 'src/assets/image/blue-eyes.jpg',
+      headers: { 'access-control-allow-origin': '*' },
+    });
+  });
   const button = name => page.getByRole('button', { name, exact: true }).first();
   const download = async name => {
     const [file] = await Promise.all([page.waitForEvent('download'), button(name).click()]);
@@ -445,6 +449,14 @@ try {
   await page.getByText('查询结果', { exact: true }).waitFor();
   assert.equal(await password.inputValue(), '22222222');
   assert.equal(await page.locator('.matches-list').count(), 0);
+  assert.match((await readCard()).image, /\/21\.webp$/);
+  assert.ok(await button('撤销替换').isVisible());
+  await button('卡图').click();
+  await button('异画 1').click();
+  assert.match((await readCard()).image, /\/altered\/webp\/21-1\.webp$/);
+  await button('移除卡图').click();
+  await button('原版').click();
+  assert.match((await readCard()).image, /\/21\.webp$/);
   await page.locator('#card-name').fill('我的卡名');
   await page.locator('#card-level').fill('3');
   await page.locator('#card-level').press('Tab');
@@ -455,6 +467,7 @@ try {
   assert.equal(await page.locator('#card-level').inputValue(), '3');
   assert.equal(await page.locator('.image-preview img').count(), 0);
   await button('重置').click();
+  assert.equal(await page.locator('.variant-strip').count(), 0);
 
   await page.getByRole('radio', { name: '暗', exact: true }).check();
   await button('选择种族').click();
@@ -572,6 +585,20 @@ try {
   const rush = JSON.parse(await download('导出'));
   assert.equal(rush.cardType, 'fusion');
   assert.equal(rush.rare, 'sr');
+  // 套卡查图未完成时新增空白卡，迟到的旧图片和异画都不能写进新卡。
+  await modes.last().click();
+  await page.locator('details.lookup summary').click();
+  await keyword.fill('测试');
+  await keyword.press('Enter');
+  const probing = page.waitForRequest(request => request.url().endsWith('/22.webp'));
+  await page.locator('.matches-list button').filter({ hasText: '测试甲' }).click();
+  await probing;
+  await button('添加卡片').click();
+  slowImage.resolve();
+  await page.waitForLoadState('networkidle');
+  assert.equal((await readSet()).cards.at(-1).image, '');
+  assert.equal(await page.locator('.variant-strip').count(), 0);
+  await modes.first().click();
   await page.setViewportSize({ width: 360, height: 800 });
   for (const [locale, section] of [['English', 'Artwork'], ['日本語', '画像']]) {
     await page.locator('.param-header .el-dropdown').click();

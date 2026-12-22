@@ -315,7 +315,7 @@ export default {
   artworkOriginal: '原版',
   artworkVariant: '异画',
   artworkSearching: '正在查找异画…',
-  artworkEmpty: '这张卡没有异画',
+  artworkEmpty: '暂未找到可用的异画',
   imageError: '图片加载失败，请检查地址或重新选择',
   randomFail: '随机生成失败，请重试',
   pleaseInputPassword: '请先输入卡密',

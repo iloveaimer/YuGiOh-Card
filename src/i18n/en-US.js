@@ -315,7 +315,7 @@ export default {
   artworkOriginal: 'Original',
   artworkVariant: 'Alt art',
   artworkSearching: 'Looking for alternate art…',
-  artworkEmpty: 'No alternate art for this card',
+  artworkEmpty: 'No alternate artwork found',
   imageError: 'Could not load the image. Check the URL or select another file.',
   randomFail: 'Random generation failed, please retry',
   pleaseInputPassword: 'Please enter the password first',

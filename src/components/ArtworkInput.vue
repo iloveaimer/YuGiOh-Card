@@ -26,24 +26,25 @@
       </span>
     </div>
     <p v-else-if="variantEmpty" class="variant-empty">{{ t('artworkEmpty') }}</p>
-    <div v-if="shownVariants.length > 1" class="variant-strip">
+    <div v-if="variants.length && !variantEmpty" class="variant-strip" :aria-busy="variantPending">
       <button
         v-for="item in shownVariants"
-        :key="item.index"
+        :key="item.url"
         type="button"
         class="variant-item"
-        :class="{ active: item.index === variantIndex }"
+        :disabled="variantPending || !loaded.get(item.url)"
+        :class="{ active: item.url === image }"
         :aria-label="item.label"
-        :aria-pressed="item.index === variantIndex"
-        @click="$emit('select-variant', item.index)"
+        :aria-pressed="item.url === image"
+        @click="item.url !== image && replace(item.url)"
       >
         <img
           :src="item.url"
           :alt="item.label"
           loading="lazy"
           decoding="async"
-          @load="settle(item.index)"
-          @error="markMissing(item.index)"
+          @load="loaded.set(item.url, true)"
+          @error="loaded.set(item.url, false)"
         >
       </button>
     </div>
@@ -96,7 +97,7 @@
 
 <script setup>
 import { Close, Link, Loading, Picture, Upload } from '@element-plus/icons-vue';
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import ArtworkCompare from './ArtworkCompare.vue';
 import ArtworkCrop from './ArtworkCrop.vue';
@@ -106,39 +107,17 @@ const props = defineProps({
   aspect: Number,
   // 异画列表：index 0 为原版，其余为 ygotoken 的异画
   variants: { type: Array, default: () => [] },
-  variantIndex: { type: Number, default: 0 },
 });
 
-// 预渲染的候选里，加载失败的编号直接剔除；原版保留，避免整条消失
-const missingVariants = ref(new Set());
-const settledVariants = ref(new Set());
-watch(() => props.variants, () => {
-  missingVariants.value = new Set();
-  settledVariants.value = new Set();
-});
-const shownVariants = computed(() => props.variants.filter(item => !missingVariants.value.has(item.index)));
-const settle = index => {
-  const next = new Set(settledVariants.value);
-  next.add(index);
-  settledVariants.value = next;
-};
-const markMissing = index => {
-  settle(index);
-  if (index === 0) return;
-  const next = new Set(missingVariants.value);
-  next.add(index);
-  missingVariants.value = next;
-};
-// 候选都还在路上时给骨架，全部失败时明说没有异画
-const pendingVariants = computed(() => props.variants.filter(item => item.index !== 0 && !settledVariants.value.has(item.index)).length);
-// 一旦有异画加载出来就换成缩略图条，骨架只在还没出图时占位
-const variantPending = computed(() => props.variants.length > 1
-  && pendingVariants.value > 0
-  && shownVariants.value.length <= 1);
-const variantEmpty = computed(() => props.variants.length > 1 && pendingVariants.value === 0 && shownVariants.value.length <= 1);
+// 未加载的候选保留图片节点供浏览器探测，只有加载成功才可点击。
+const loaded = reactive(new Map());
+const shownVariants = computed(() => props.variants.filter(item => loaded.get(item.url) !== false));
+const alternates = computed(() => shownVariants.value.filter(item => item.index !== 0));
+const variantPending = computed(() => alternates.value.length > 0 && !alternates.value.some(item => loaded.get(item.url)));
+const variantEmpty = computed(() => props.variants.length > 1 && !alternates.value.length);
 const image = defineModel('image', { type: String });
 const original = defineModel('original', { type: String });
-const emit = defineEmits(['change', 'pending', 'select-variant']);
+const emit = defineEmits(['change', 'pending']);
 const url = ref('');
 const revision = ref(0);
 const fileInput = ref(null);
@@ -234,7 +213,6 @@ onBeforeUnmount(() => { request++; });
   top: 8px;
   right: 8px;
 }
-.variant-search-icon { margin-right: 4px; vertical-align: -2px; }
 .variant-loading {
   display: flex;
   align-items: center;
@@ -266,11 +244,17 @@ onBeforeUnmount(() => { request++; });
   font-size: 12px;
 }
 .variant-strip {
+  position: relative;
   display: flex;
   gap: 6px;
   margin-top: 8px;
   padding-bottom: 4px;
   overflow-x: auto;
+}
+.variant-item:disabled {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
 }
 .variant-item {
   flex: none;

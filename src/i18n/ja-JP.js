@@ -314,7 +314,7 @@ export default {
   artworkOriginal: '原画',
   artworkVariant: '別イラスト',
   artworkSearching: '別イラストを検索中…',
-  artworkEmpty: 'このカードに別イラストはありません',
+  artworkEmpty: '表示できる別イラストが見つかりませんでした',
   imageError: '画像を読み込めません。URL またはファイルを確認してください',
   randomFail: 'ランダム生成に失敗しました。再試行してください',
   pleaseInputPassword: 'パスワードを入力してください',

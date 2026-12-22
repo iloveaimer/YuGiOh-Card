@@ -6,7 +6,7 @@ import { PDFDocument } from 'pdf-lib';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 
-const server = await preview({ build: { outDir: 'docs' }, preview: { host: '127.0.0.1' } });
+const server = await preview({ build: { outDir: process.argv[2] || 'docs' }, preview: { host: '127.0.0.1' } });
 const executablePath = process.env.AGENT_BROWSER_EXECUTABLE_PATH;
 let browser;
 try {
@@ -14,7 +14,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 940 }, serviceWorkers: 'block' });
   const errors = [];
   page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
-  await page.route('**://www.ygotoken.com/**', route => route.fulfill({
+  await page.route('**://images.weserv.nl/**', route => route.fulfill({
     path: 'src/assets/image/blue-eyes-old.jpg', headers: { 'access-control-allow-origin': '*' },
   }));
   page.setDefaultTimeout(16000);
