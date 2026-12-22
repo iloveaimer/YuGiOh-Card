@@ -109,6 +109,8 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, 'src'),
+        // file:packages 的安装副本可能滞后，编辑器和渲染测试应始终使用同一份源码。
+        'yugioh-card': path.resolve(__dirname, 'packages'),
       },
     },
     server: {
