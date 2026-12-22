@@ -488,7 +488,8 @@ export class YugiohCard extends Card {
         height -= effectHeight;
       }
       if (this.data.atkBar) {
-        height -= 60;
+        // ATK/DEF 文字与底图从 y=1839 起，效果文本必须在它上方结束
+        height -= 129;
       }
     }
 
