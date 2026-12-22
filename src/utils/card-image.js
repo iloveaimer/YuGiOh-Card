@@ -1,5 +1,5 @@
 // 卡图候选链：只使用裁切好的插画，完整卡面会让卡框里再套一张卡。
-// ygotoken 按 cid 索引，1200×1200 无边框插画，收录停在 cid 约 18000；
+// ygotoken 按 cid 索引，提供部分卡片的 1200×1200 无边框插画；
 // ygoprodeck 的 cards_cropped 按卡密索引，624×624 裁切插画，覆盖最新卡。
 //
 // 两者直连都不带 Access-Control-Allow-Origin，图片能显示但画不进 canvas，
@@ -9,8 +9,7 @@ const WESERV = 'https://images.weserv.nl/?url=';
 const YGOTOKEN_HOST = 'www.ygotoken.com/images/webp';
 const YGOPRODECK_CROPPED = 'images.ygoprodeck.com/images/cards_cropped';
 
-// ygotoken 未收录新卡是稳定状态，同一会话内不必重复探测。
-// 只记 ygotoken 的失败；ygoprodeck 作为兜底，失败可能只是网络抖动，下次仍要重试。
+// 只缓存确认缺图的 cid。超时、限流和中止不影响下次查卡。
 const missingArtwork = new Set();
 
 export function clearMissingArtworkCache() {
@@ -28,11 +27,11 @@ export function normalizeImageUrl(url) {
 export function buildCardImageCandidates({ cid, password, dev = false } = {}) {
   const list = [];
   if (cid && !missingArtwork.has(String(cid))) {
-    // 开发环境走 Vite 代理，避免跨域
-    list.push(dev ? `/ygotoken-img/webp/${cid}.webp` : `${WESERV}${YGOTOKEN_HOST}/${cid}.webp`);
+    list.push(buildArtworkUrl(cid, 0, dev));
   }
-  if (password) {
-    list.push(`${WESERV}${YGOPRODECK_CROPPED}/${password}.jpg`);
+  if (/^\d{1,8}$/.test(password) && Number(password)) {
+    // 备用源以数值 ID 命名文件，卡面仍显示补零后的八位卡密。
+    list.push(`${WESERV}${YGOPRODECK_CROPPED}/${Number(password)}.jpg`);
   }
   return list;
 }
@@ -46,11 +45,14 @@ export function buildArtworkUrl(cid, index = 0, dev = false) {
   return `${WESERV}www.ygotoken.com/images/altered/webp/${cid}-${index}.webp`;
 }
 
-// 依次探测候选地址，返回第一个可用的；probe 由调用方注入，便于测试。
+// probe 返回 true 表示可用，false 表示确认缺图，null 表示暂时无法判断。
 export async function resolveCardImage(candidates, probe, signal) {
   for (const url of candidates) {
     if (signal?.aborted) return '';
-    if (await probe(url, signal)) return url;
+    const result = await probe(url, signal);
+    if (signal?.aborted) return '';
+    if (result) return url;
+    if (result !== false) continue;
     // ygotoken 地址以 /webp/{cid}.webp 结尾，据此记录缺失的 cid
     const artwork = url.match(/\/webp\/(\d+)\.(?:webp|jpg)$/);
     if (artwork) missingArtwork.add(artwork[1]);

@@ -36,6 +36,27 @@ test('没有 cid 时只用裁切图', () => {
   ]);
 });
 
+test('备用源按数值 ID 定位图片，去掉卡密前导零', () => {
+  const [url] = buildCardImageCandidates({ password: '02606417' });
+  assert.match(url, /cards_cropped\/2606417\.jpg$/);
+});
+
+test('超时和取消不写入缺图缓存，取消后不接受迟到的成功结果', async () => {
+  const card = { cid: 4007, password: '89631139' };
+  const list = buildCardImageCandidates(card);
+  assert.equal(await resolveCardImage(list, async url => url === list[0] ? null : true), list[1]);
+  assert.deepEqual(buildCardImageCandidates(card), list);
+  for (const result of [true, false]) {
+    const controller = new AbortController();
+    const url = await resolveCardImage(list, async () => {
+      controller.abort();
+      return result;
+    }, controller.signal);
+    assert.equal(url, '');
+    assert.deepEqual(buildCardImageCandidates(card), list);
+  }
+});
+
 test('首个可用地址命中即返回，不探测后续', async () => {
   const tried = [];
   const probe = async url => { tried.push(url); return url.includes('cards_cropped'); };
