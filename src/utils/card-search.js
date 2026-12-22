@@ -47,17 +47,31 @@ export function createCardSearch(fallbackUrl) {
     let password = query;
     if (source === 'name') {
       if (!query) return { warning: 'pleaseInputName' };
-      const url = `https://ygocdb.com/api/v0/?search=${encodeURIComponent(query)}`;
-      const result = await fetchJsonWithTimeout(url, { signal });
       const choices = new Map();
-      for (const hit of Array.isArray(result?.result) ? result.result : []) {
-        if (!/^\d{1,8}$/.test(hit?.id) || !Number(hit.id)) continue;
-        const id = String(hit.id).padStart(8, '0');
-        const name = getCardName(hit, language, nameSource) || hit.cn_name || hit.jp_name || hit.en_name;
-        if (!choices.has(id)) choices.set(id, { password: id, name });
+      // 百鸽按 weight 排序分页，next 为 0 表示没有下一页。
+      // 同名卡可能跨页，最多翻三页；命中完全匹配（weight 100）即停，避免多余请求。
+      let start = 0;
+      for (let page = 0; page < 3; page += 1) {
+        const suffix = start ? `&start=${start}` : '';
+        const result = await fetchJsonWithTimeout(
+          `https://ygocdb.com/api/v0/?search=${encodeURIComponent(query)}${suffix}`,
+          { signal },
+        );
+        const hits = Array.isArray(result?.result) ? result.result : [];
+        let exact = false;
+        for (const hit of hits) {
+          if (hit?.weight === 100) exact = true;
+          if (!/^\d{1,8}$/.test(hit?.id) || !Number(hit.id)) continue;
+          const id = String(hit.id).padStart(8, '0');
+          const name = getCardName(hit, language, nameSource) || hit.cn_name || hit.jp_name || hit.en_name;
+          if (!choices.has(id)) choices.set(id, { password: id, name });
+        }
+        start = Number(result?.next) || 0;
+        if (exact || !start) break;
       }
       if (!choices.size) return { warning: 'nameNotFound' };
-      if (choices.size > 1) return { matches: [...choices.values()] };
+      // 百鸽按 weight 排序，Map 保持了插入顺序；宽泛词可能命中上百条，只留前 40 条供选择。
+      if (choices.size > 1) return { matches: [...choices.values()].slice(0, 40) };
       password = choices.keys().next().value;
     } else if (source === 'random') {
       if (!ids) {

@@ -23,6 +23,33 @@ test('同名候选按卡密去重、保留顺序和译名，等待选定后再�
   assert.equal((await search(query, signal)).warning, 'nameNotFound');
 });
 
+test('同名候选跨页时继续翻页，命中完全匹配即停止', async t => {
+  const pages = [
+    { result: [{ id: 11111111, cn_name: '甲', weight: 60 }], next: 2 },
+    { result: [{ id: 22222222, cn_name: '乙', weight: 100 }], next: 3 },
+    { result: [{ id: 33333333, cn_name: '丙', weight: 10 }], next: 0 },
+  ];
+  let call = 0;
+  const fetch = t.mock.method(globalThis, 'fetch', async () => json(pages[call++]));
+  const search = createCardSearch('/fallback');
+  const result = await search({ ...params, source: 'name', query: '同名' }, signal);
+  assert.deepEqual(result.matches, [
+    { password: '11111111', name: '甲' },
+    { password: '22222222', name: '乙' },
+  ]);
+  // 第二页出现 weight 100，不应再请求第三页
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
+test('候选过多时只保留前 40 条', async t => {
+  const result = Array.from({ length: 60 }, (_, i) => ({ id: 10000000 + i, cn_name: `卡${i}`, weight: 60 }));
+  const fetch = t.mock.method(globalThis, 'fetch', async () => json({ result, next: 0 }));
+  const search = createCardSearch('/fallback');
+  const out = await search({ ...params, source: 'name', query: '宽泛词' }, signal);
+  assert.equal(out.matches.length, 40);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
 test('只有一个有效候选时继续自动填充', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => json(record));
   fetch.mock.mockImplementationOnce(async () => json({ result: [{ id: 42 }, { id: 42 }] }));

@@ -16,6 +16,21 @@ test('百鸽效果灵摆的卡类为 effect', () => {
   assert.equal(result.cardType, 'effect');
 });
 
+test('灵摆左右刻度分别取 bit16-23 与 bit24-31', () => {
+  // 左 4 右 8，等级 7
+  const uneven = fromYgocdb({ data: { type: 0x1000001, level: 0x08040007, race: 8192 } }, 'sc', 'cn');
+  assert.equal(uneven.level, 7);
+  assert.equal(uneven.pendulumScale, 4);
+  assert.equal(uneven.pendulumScaleRight, 8);
+  // 左右相同的卡右刻度也应回填，而不是留空
+  const even = fromYgocdb({ data: { type: 0x1000001, level: 0x04040007, race: 8192 } }, 'sc', 'cn');
+  assert.equal(even.pendulumScale, 4);
+  assert.equal(even.pendulumScaleRight, 4);
+  // 非灵摆卡不产出刻度
+  const monster = fromYgocdb({ data: { type: 0x11, level: 8, race: 8192 } }, 'sc', 'cn');
+  assert.equal(monster.pendulumScaleRight, null);
+});
+
 test('通常灵摆映射为 normal-pendulum，而非 effect-pendulum', () => {
   assert.equal(toPendulumType('normal'), 'normal-pendulum');
   assert.equal(toPendulumType('effect'), 'effect-pendulum');

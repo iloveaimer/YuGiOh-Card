@@ -146,7 +146,9 @@ export function fromYgocdb(record, lang, nameSource) {
     icon: cardIcon(type, SPELL_TRAP_ICONS[iconKey]),
     description: (text.desc || '').trim(),
     pendulumDescription: pendulum ? (text.pdesc || '').trim() : '',
+    // 左刻度在 bit 16-23，右刻度在 bit 24-31；两侧相同时百鸽也会分别填值。
     pendulumScale: pendulum ? (data.level >> 16) & 0xff : 0,
+    pendulumScaleRight: pendulum ? ((data.level >> 24) & 0xff) || null : null,
     pendulumType: pendulum ? toPendulumType(cardType) : 'normal-pendulum',
   };
 }
