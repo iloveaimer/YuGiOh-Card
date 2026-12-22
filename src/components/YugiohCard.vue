@@ -440,7 +440,8 @@
                   type="button"
                   @click="search('name', item.password)"
                 >
-                  {{ item.name }} <span>{{ item.password }}</span>
+                  <span class="match-name">{{ item.name }}</span>
+                  <span class="match-code">{{ item.password }}</span>
                 </button>
               </div>
             </div>
@@ -814,8 +815,11 @@
               v-model:image="formData.image"
               v-model:original="originalArt"
               :aspect="artworkAspect"
+              :variants="artworkVariants"
+              :variant-index="artworkIndex"
               @pending="cancelSearch"
               @change="updateCard"
+              @select-variant="selectArtwork"
             />
           </template>
 
@@ -1238,6 +1242,12 @@ import { clampExportRatio } from '@/utils/export-size';
 import { RACE_MAP } from '@/utils/ocgData';
 import { createSetFile, readSetFile } from '@/utils/set-file';
 import { useCardSet } from '@/utils/use-card-set';
+import {
+  buildArtworkUrl,
+  buildCardImageCandidates,
+  normalizeImageUrl,
+  resolveCardImage,
+} from '@/utils/card-image';
 
 const JsonEditorVue = defineAsyncComponent(() => import('json-editor-vue'));
 const revisionTag = import.meta.env.VITE_APP_REVISION ? ' · ' + import.meta.env.VITE_APP_REVISION.slice(0, 7) : '';
@@ -1561,11 +1571,14 @@ onBeforeUnmount(() => {
     clearTimeout(updateTimer);
     updateTimer = null;
   }
+  clearTimeout(fitTimer);
   if (sliderFrame) {
     cancelAnimationFrame(sliderFrame);
     sliderFrame = 0;
   }
   cancelSearch();
+  // 卸载后卡图回退的结果不再写回
+  imageResolveToken += 1;
   window.removeEventListener('paste', onPaste);
   window.removeEventListener('keydown', onShortcut);
   previewObserver?.disconnect();
@@ -1598,7 +1611,8 @@ const replaceForm = (data, original = '', lookupData, choices = {}) => {
   updateTimer = null;
   nameSearchKeyword.value = '';
   Object.keys(formData).forEach(key => delete formData[key]);
-  Object.assign(formData, data);
+  // 草稿、套卡与卡库作品统一从这里恢复，顺带把旧版直连卡图换成可导出的地址
+  Object.assign(formData, data?.image ? { ...data, image: normalizeImageUrl(data.image) } : data);
 };
 
 // 单卡的五份草稿与套卡互相独立，裁剪原图和检索上下文不写入文件。
@@ -1808,6 +1822,60 @@ const updateCard = () => {
     cardLeaf.value.setData(buildCardData());
   }
   setJsonText();
+};
+
+// 效果文本超出效果框时按实际排版高度回调缩放比。
+// 渲染层的 autoSmallSize 只在行数估算超限时触发，对段落换行多的文本会漏判。
+let fitting = false;
+const fitDescription = () => {
+  if (fitting) return;
+  const leaf = cardLeaf.value?.descriptionLeaf;
+  if (!leaf?.height || !leaf.bounds) return;
+  const overflow = leaf.bounds.height - leaf.height;
+  if (overflow <= 1) return;
+  const current = formData.descriptionZoom || 1;
+  const next = Math.max(0.6, Math.floor((current * leaf.height / leaf.bounds.height) * 100) / 100);
+  if (next >= current) return;
+  fitting = true;
+  formData.descriptionZoom = next;
+  updateCard();
+  fitting = false;
+};
+
+// 手动编辑效果文本同样可能撑破效果框，停顿后再校正一次；
+// 只跟着文本变，避免覆盖用户自己拖动字号滑块的结果。
+let fitTimer = 0;
+watch(() => formData.description, () => {
+  clearTimeout(fitTimer);
+  fitTimer = setTimeout(fitDescription, 400);
+});
+
+// 异画：ygotoken 同一 cid 下可能有多张插画，切换时改写 image 地址。
+const artworkCid = ref(0);
+
+// 高亮项由图片地址反推，切卡或恢复草稿后不会和实际卡图脱节
+const artworkIndex = computed(() => {
+  const hit = formData.image?.match(/\/altered\/webp\/\d+-(\d+)\.webp/);
+  return hit ? Number(hit[1]) : 0;
+});
+
+const artworkVariants = computed(() => {
+  if (!artworkCid.value) return [];
+  // 预渲染一批候选，由缩略图自身 onerror 剔除不存在的编号。
+  // 逐个探测会被 weserv 首次回源拖到超时，反而误判成没有异画。
+  return Array.from({ length: 9 }, (_, index) => ({
+    index,
+    url: buildArtworkUrl(artworkCid.value, index, import.meta.env.DEV),
+    label: index === 0 ? t('artworkOriginal') : `${t('artworkVariant')} ${index}`,
+  }));
+});
+
+const selectArtwork = index => {
+  if (index === artworkIndex.value) return;
+  const url = buildArtworkUrl(artworkCid.value, index, import.meta.env.DEV);
+  if (!url) return;
+  formData.image = url;
+  updateCard();
 };
 
 const resetCard = () => {
@@ -2086,17 +2154,39 @@ function getYgotokenImageUrl(cid) {
     // 开发环境：Vite 代理转发到 ygotoken，避免 CORS
     return `/ygotoken-img/webp/${cid}.webp`;
   }
-  if (window.location.protocol === 'https:') {
-    // GitHub Pages 等 HTTPS 静态托管：通过 weserv 代理桥接 HTTP 源，解决混合内容拦截
-    return `https://images.weserv.nl/?url=www.ygotoken.com/images/webp/${cid}.webp`;
-  }
-  // EXE（file://）或 HTTP 环境：直连 ygotoken
-  return `http://www.ygotoken.com/images/webp/${cid}.webp`;
+  // 其余环境统一经 weserv：直连源不带 CORS 头，图片能显示但画不进 canvas
+  return `https://images.weserv.nl/?url=www.ygotoken.com/images/webp/${cid}.webp`;
 }
+
+// 探测卡图能否真正加载，供多源回退使用；超时按不可用处理，避免卡住后续候选。
+const probeImage = url => new Promise(resolve => {
+  const img = new Image();
+  let settled = false;
+  const finish = ok => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    img.onload = null;
+    img.onerror = null;
+    resolve(ok);
+  };
+  const timer = setTimeout(() => {
+    // 超时后中断仍在进行的下载，避免占用连接
+    img.src = '';
+    finish(false);
+  }, 8000);
+  img.onload = () => finish(true);
+  img.onerror = () => finish(false);
+  img.src = url;
+});
 
 const lookup = createCardSearch(import.meta.env.DEV
   ? '/ygotoken-api/api/cards'
   : window.location.protocol === 'https:' ? 'https://www.ygotoken.com/api/cards' : 'http://www.ygotoken.com/api/cards');
+
+// 卡图回退探测独立于检索中止：updateCard() 会取消 currentSearch，
+// 若复用同一个 AbortSignal，回退刚发起就被中止。
+let imageResolveToken = 0;
 
 const search = async (source, selectedPassword) => {
   if (updateTimer) updateCard();
@@ -2143,11 +2233,36 @@ const search = async (source, selectedPassword) => {
       formData.pendulumScaleRight = null;
       formData.pendulumDescriptionZoom = null;
     }
-    Object.assign(formData, result.data, { image: getYgotokenImageUrl(result.cid) });
+    // 先留空，探测出可用地址再写入：直接写 ygotoken 会让新卡先加载失败一次并弹出提示。
+    Object.assign(formData, result.data, { image: '' });
+    // 上一张卡可能因文本过长被自动缩小过，新卡从默认字号重新排版
+    formData.descriptionZoom = 1;
+    const imageCandidates = buildCardImageCandidates({
+      cid: result.cid,
+      password: formData.password,
+      dev: import.meta.env.DEV,
+    });
+    const imageToken = ++imageResolveToken;
+    resolveCardImage(imageCandidates, probeImage).then(url => {
+      // 探测期间可能已切换卡片，过期结果不再写回
+      if (imageToken !== imageResolveToken) return;
+      // 用户在等待期间手动设置过图片，不覆盖
+      if (formData.image !== '') return;
+      if (!url) {
+        // 所有来源都取不到时明确告知，而不是留一个空卡框
+        ElMessage.warning(t('noImage'));
+        return;
+      }
+      formData.image = url;
+      updateCard();
+    });
     previousCard.value = previous;
     if (source === 'name') nameSearchKeyword.value = '';
     updateCard();
-    if (!result.cid) ElMessage.warning(t('noImage'));
+    // 检索到的效果文本可能超出效果框，按实际排版高度收缩一次
+    fitDescription();
+    // 异画候选随检索直接渲染，由缩略图自身的加载结果决定去留
+    artworkCid.value = result.cid || 0;
     ElMessage.success(formData.name);
   } catch {
     if (!silent && !controller.signal.aborted) {
@@ -2934,6 +3049,8 @@ const autoPhonetic = async () => {
   .matches-list {
     max-height: 190px;
     overflow: auto;
+    // 让滚动条占位固定，列表项宽度不会因出现滚动条而缩进
+    scrollbar-gutter: stable;
   }
   .matches-list button {
     cursor: pointer;
@@ -2942,10 +3059,24 @@ const autoPhonetic = async () => {
     text-align: left;
     padding: 10px 12px;
     background: white;
+    white-space: nowrap;
 
     &:hover, &:focus-visible { background: var(--el-color-primary-light-9); }
-    span { color: #63718a; font-variant-numeric: tabular-nums; }
+    .match-name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .match-code {
+      flex: none;
+      width: 76px;
+      color: #63718a;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
   }
+  .matches-header { padding-right: 20px; }
 }
 
 // 连接箭头网格

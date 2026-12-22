@@ -18,6 +18,35 @@
         @click="replace('')"
       />
     </div>
+    <div v-if="variantPending" class="variant-loading">
+      <el-icon class="is-loading"><Loading /></el-icon>
+      <span>{{ t('artworkSearching') }}</span>
+      <span class="variant-skeleton">
+        <i v-for="n in 3" :key="n" />
+      </span>
+    </div>
+    <p v-else-if="variantEmpty" class="variant-empty">{{ t('artworkEmpty') }}</p>
+    <div v-if="shownVariants.length > 1" class="variant-strip">
+      <button
+        v-for="item in shownVariants"
+        :key="item.index"
+        type="button"
+        class="variant-item"
+        :class="{ active: item.index === variantIndex }"
+        :aria-label="item.label"
+        :aria-pressed="item.index === variantIndex"
+        @click="$emit('select-variant', item.index)"
+      >
+        <img
+          :src="item.url"
+          :alt="item.label"
+          loading="lazy"
+          decoding="async"
+          @load="settle(item.index)"
+          @error="markMissing(item.index)"
+        >
+      </button>
+    </div>
     <p>{{ t('imageHint') }}</p>
     <div class="image-actions">
       <input
@@ -66,17 +95,50 @@
 </template>
 
 <script setup>
-import { Close, Link, Picture, Upload } from '@element-plus/icons-vue';
-import { onBeforeUnmount, ref } from 'vue';
+import { Close, Link, Loading, Picture, Upload } from '@element-plus/icons-vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import ArtworkCompare from './ArtworkCompare.vue';
 import ArtworkCrop from './ArtworkCrop.vue';
 import { t } from '@/i18n';
 
-defineProps({ aspect: Number });
+const props = defineProps({
+  aspect: Number,
+  // 异画列表：index 0 为原版，其余为 ygotoken 的异画
+  variants: { type: Array, default: () => [] },
+  variantIndex: { type: Number, default: 0 },
+});
+
+// 预渲染的候选里，加载失败的编号直接剔除；原版保留，避免整条消失
+const missingVariants = ref(new Set());
+const settledVariants = ref(new Set());
+watch(() => props.variants, () => {
+  missingVariants.value = new Set();
+  settledVariants.value = new Set();
+});
+const shownVariants = computed(() => props.variants.filter(item => !missingVariants.value.has(item.index)));
+const settle = index => {
+  const next = new Set(settledVariants.value);
+  next.add(index);
+  settledVariants.value = next;
+};
+const markMissing = index => {
+  settle(index);
+  if (index === 0) return;
+  const next = new Set(missingVariants.value);
+  next.add(index);
+  missingVariants.value = next;
+};
+// 候选都还在路上时给骨架，全部失败时明说没有异画
+const pendingVariants = computed(() => props.variants.filter(item => item.index !== 0 && !settledVariants.value.has(item.index)).length);
+// 一旦有异画加载出来就换成缩略图条，骨架只在还没出图时占位
+const variantPending = computed(() => props.variants.length > 1
+  && pendingVariants.value > 0
+  && shownVariants.value.length <= 1);
+const variantEmpty = computed(() => props.variants.length > 1 && pendingVariants.value === 0 && shownVariants.value.length <= 1);
 const image = defineModel('image', { type: String });
 const original = defineModel('original', { type: String });
-const emit = defineEmits(['change', 'pending']);
+const emit = defineEmits(['change', 'pending', 'select-variant']);
 const url = ref('');
 const revision = ref(0);
 const fileInput = ref(null);
@@ -171,6 +233,66 @@ onBeforeUnmount(() => { request++; });
   position: absolute;
   top: 8px;
   right: 8px;
+}
+.variant-search-icon { margin-right: 4px; vertical-align: -2px; }
+.variant-loading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  color: var(--el-color-primary);
+  font-size: 12px;
+}
+.variant-skeleton {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: 2px;
+}
+.variant-skeleton i {
+  width: 26px;
+  height: 36px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--el-fill-color-light) 25%, var(--el-fill-color) 37%, var(--el-fill-color-light) 63%);
+  background-size: 400% 100%;
+  animation: variant-shimmer 1.4s ease infinite;
+}
+@keyframes variant-shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+.variant-empty {
+  margin: 8px 0 0;
+  color: var(--secondary-ink);
+  font-size: 12px;
+}
+.variant-strip {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  padding-bottom: 4px;
+  overflow-x: auto;
+}
+.variant-item {
+  flex: none;
+  width: 42px;
+  height: 60px;
+  padding: 0;
+  border: 1px solid var(--el-border-color);
+  border-radius: 4px;
+  background: var(--el-fill-color-light);
+  cursor: pointer;
+  overflow: hidden;
+}
+.variant-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.variant-item:hover { border-color: var(--el-color-primary); }
+.variant-item.active {
+  border-color: var(--el-color-primary);
+  box-shadow: 0 0 0 1px var(--el-color-primary);
 }
 .artwork-input p {
   margin: 6px 0 12px;
