@@ -2,6 +2,7 @@ import { fetchJsonWithTimeout } from './fetch-json.js';
 import { fromYgocdb, fromYgoprodeck, getCardName } from './ocgData.js';
 
 export const isPassword = value => /^\d{6,8}$/.test(value);
+const MAX_NAME_MATCHES = 40;
 
 // 只保留当前卡的原始记录，切换语言和译名时可直接复用。
 export function createCardSearch(fallbackUrl) {
@@ -53,10 +54,19 @@ export function createCardSearch(fallbackUrl) {
       let start = 0;
       for (let page = 0; page < 3; page += 1) {
         const suffix = start ? `&start=${start}` : '';
-        const result = await fetchJsonWithTimeout(
-          `https://ygocdb.com/api/v0/?search=${encodeURIComponent(query)}${suffix}`,
-          { signal },
-        );
+        let result;
+        try {
+          result = await fetchJsonWithTimeout(
+            `https://ygocdb.com/api/v0/?search=${encodeURIComponent(query)}${suffix}`,
+            { signal },
+          );
+        } catch (error) {
+          signal.throwIfAborted();
+          // 后续页失败时可让用户从已有结果中选择，不能把不完整的单条结果自动填入卡面。
+          if (choices.size < 2) throw error;
+          break;
+        }
+        signal.throwIfAborted();
         const hits = Array.isArray(result?.result) ? result.result : [];
         let exact = false;
         for (const hit of hits) {
@@ -65,13 +75,13 @@ export function createCardSearch(fallbackUrl) {
           const id = String(hit.id).padStart(8, '0');
           const name = getCardName(hit, language, nameSource) || hit.cn_name || hit.jp_name || hit.en_name;
           if (!choices.has(id)) choices.set(id, { password: id, name });
+          if (choices.size === MAX_NAME_MATCHES) return { matches: [...choices.values()] };
         }
         start = Number(result?.next) || 0;
         if (exact || !start) break;
       }
       if (!choices.size) return { warning: 'nameNotFound' };
-      // 百鸽按 weight 排序，Map 保持了插入顺序；宽泛词可能命中上百条，只留前 40 条供选择。
-      if (choices.size > 1) return { matches: [...choices.values()].slice(0, 40) };
+      if (choices.size > 1) return { matches: [...choices.values()] };
       password = choices.keys().next().value;
     } else if (source === 'random') {
       if (!ids) {

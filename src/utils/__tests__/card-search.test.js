@@ -41,13 +41,52 @@ test('同名候选跨页时继续翻页，命中完全匹配即停止', async t 
   assert.equal(fetch.mock.callCount(), 2);
 });
 
-test('候选过多时只保留前 40 条', async t => {
+test('首屏已有 40 个有效候选时不再请求下一页', async t => {
   const result = Array.from({ length: 60 }, (_, i) => ({ id: 10000000 + i, cn_name: `卡${i}`, weight: 60 }));
-  const fetch = t.mock.method(globalThis, 'fetch', async () => json({ result, next: 0 }));
+  const fetch = t.mock.method(globalThis, 'fetch', async () => json({ result, next: 60 }));
   const search = createCardSearch('/fallback');
   const out = await search({ ...params, source: 'name', query: '宽泛词' }, signal);
   assert.equal(out.matches.length, 40);
+  assert.equal(out.matches.at(-1).password, '10000039');
   assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('按有效卡密跨页去重，凑满 40 条后停止翻页', async t => {
+  const first = Array.from({ length: 39 }, (_, i) => ({ id: i + 1 }));
+  const fetch = t.mock.method(globalThis, 'fetch', async () => json({
+    result: [{ id: '00000039' }, { id: 40 }, { id: 41 }], next: 44,
+  }));
+  fetch.mock.mockImplementationOnce(async () => json({ result: [...first, { id: 0 }, { id: 39 }], next: 41 }));
+  const search = createCardSearch('/fallback');
+  const out = await search({ ...params, source: 'name', query: '龙' }, signal);
+  assert.equal(out.matches.length, 40);
+  assert.equal(out.matches.at(-1).password, '00000040');
+  assert.equal(fetch.mock.callCount(), 2);
+  assert.match(fetch.mock.calls[1].arguments[0], /&start=41$/);
+});
+
+test('后续页请求失败时保留多个候选，只有一个候选时不能自动填卡', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 503 }));
+  const search = createCardSearch('/fallback');
+  const query = { ...params, source: 'name', query: '龙' };
+  fetch.mock.mockImplementationOnce(async () => json({ result: [{ id: 11 }, { id: 22 }], next: 2 }));
+  const { matches } = await search(query, signal);
+  assert.deepEqual(matches.map(item => item.password), ['00000011', '00000022']);
+  fetch.mock.mockImplementationOnce(async () => json({ result: [{ id: 11 }], next: 1 }));
+  await assert.rejects(search(query, signal), { status: 503 });
+  assert.equal(fetch.mock.callCount(), 4);
+});
+
+test('用户取消翻页时不能返回上一页候选', async t => {
+  const controller = new AbortController();
+  const fetch = t.mock.method(globalThis, 'fetch', async () => {
+    controller.abort();
+    throw controller.signal.reason;
+  });
+  fetch.mock.mockImplementationOnce(async () => json({ result: [{ id: 11 }, { id: 22 }], next: 2 }));
+  const search = createCardSearch('/fallback');
+  await assert.rejects(search({ ...params, source: 'name', query: '龙' }, controller.signal), { name: 'AbortError' });
+  assert.equal(fetch.mock.callCount(), 2);
 });
 
 test('只有一个有效候选时继续自动填充', async t => {

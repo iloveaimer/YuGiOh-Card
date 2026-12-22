@@ -400,7 +400,7 @@
               </el-select>
             </div>
 
-            <div v-if="showCardAttr" class="field">
+            <div v-if="showCardAttr" class="field field-search">
               <label class="field-label" for="card-nameSearch">{{ t('nameSearch') }}</label>
               <div class="password-row">
                 <el-input
@@ -420,29 +420,29 @@
                 >
                   {{ t('search') }}
                 </el-button>
-              </div>
-            </div>
-
-            <div v-if="matches.length" class="search-matches">
-              <div class="matches-header">
-                <span role="status">{{ t('pickResult') }} ({{ matches.length }})</span>
-                <el-button
-                  text
-                  :icon="Close"
-                  :aria-label="t('dismissResults')"
-                  @click="cancelSearch"
-                />
-              </div>
-              <div class="matches-list">
-                <button
-                  v-for="item in matches"
-                  :key="item.password"
-                  type="button"
-                  @click="search('name', item.password)"
-                >
-                  <span class="match-name">{{ item.name }}</span>
-                  <span class="match-code">{{ item.password }}</span>
-                </button>
+                <div v-if="matches.length" class="search-matches">
+                  <div class="matches-header">
+                    <span role="status">{{ t('pickResult') }} ({{ matches.length }})</span>
+                    <el-button
+                      text
+                      :icon="Close"
+                      :aria-label="t('dismissResults')"
+                      @click="cancelSearch"
+                    />
+                  </div>
+                  <div class="matches-list">
+                    <button
+                      v-for="item in matches"
+                      :key="item.password"
+                      :title="item.name"
+                      type="button"
+                      @click="search('name', item.password)"
+                    >
+                      <span class="match-name">{{ item.name }}</span>
+                      <span class="match-code">{{ item.password }}</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </template>
@@ -2735,6 +2735,29 @@ const autoPhonetic = async () => {
 
     .el-button {
       flex-shrink: 0;
+    }
+  }
+
+  // 卡名搜索：候选列表在输入行内换行，左边缘与输入框自动对齐。
+  // 用 & 拼接，因为 field-search 加在 .field 自身而不是子元素上。
+  &.field-search {
+    align-items: flex-start;
+
+    .field-label {
+      // 与 32px 高的输入框顶边对齐，文字垂直居中
+      line-height: 32px;
+    }
+
+    .password-row {
+      flex: 1;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .search-matches {
+      flex-basis: 100%;
+      margin-top: 6px;
+      margin-bottom: 0;
     }
   }
 

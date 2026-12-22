@@ -159,7 +159,7 @@ export default {
   search: '検索',
   translatedName: '訳名',
   nameSearch: 'カード名検索',
-  nameSearchPlaceholder: 'カード名で検索',
+  nameSearchPlaceholder: 'カード名で検索（中/日/英）',
   copyright: '著作権表記',
   rare: 'レアリティ',
   laser: 'ホログラム',

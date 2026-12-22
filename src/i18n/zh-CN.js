@@ -159,7 +159,7 @@ export default {
   search: '搜索',
   translatedName: '译名',
   nameSearch: '卡名搜索',
-  nameSearchPlaceholder: '按卡名搜索',
+  nameSearchPlaceholder: '按卡名搜索（支持中/日/英）',
   copyright: '版权',
   rare: '罕贵',
   laser: '防伪标',

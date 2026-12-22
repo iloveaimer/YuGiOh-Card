@@ -159,7 +159,7 @@ export default {
   search: 'Search',
   translatedName: 'Translated Name',
   nameSearch: 'Name Search',
-  nameSearchPlaceholder: 'Search by name',
+  nameSearchPlaceholder: 'Search name (ZH/JA/EN)',
   copyright: 'Copyright',
   rare: 'Rarity',
   laser: 'Security Foil',
