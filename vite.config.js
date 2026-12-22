@@ -93,8 +93,14 @@ export default defineConfig(({ mode }) => {
       })] : []),
       ...(isLib ? [viteStaticCopy({
         targets: [
-          { src: 'packages/package.json', dest: '.', rename: { stripBase: 1 } },
-          { src: ['LICENSE', 'README*.md', 'CHANGELOG.md', 'guides/*'], dest: '.' },
+          { src: ['packages/package.json', 'packages/LICENSE'], dest: '.', rename: { stripBase: 1 } },
+          { src: 'LICENSE', dest: '.', rename: 'LICENSE-AGPL' },
+          { src: ['LICENSE-MIT', 'CHANGELOG.md', 'guides/*'], dest: '.' },
+          {
+            src: 'README*.md', dest: '.',
+            // npm 包根目录放渲染库的 MIT 许可，仓库根目录放编辑器的 AGPL 许可。
+            transform: text => text.replaceAll('](LICENSE)', '](LICENSE-AGPL)').replaceAll('](packages/LICENSE)', '](LICENSE)'),
+          },
         ],
       }), dts({
         tsconfigPath: path.resolve(__dirname, 'tsconfig.dts.json'),

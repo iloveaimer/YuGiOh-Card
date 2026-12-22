@@ -1178,6 +1178,9 @@
       <h2>{{ t('studioName') }} · v{{ version }}</h2>
       <p>{{ t('productInfo') }} · <a href="https://github.com/iloveaimer/YuGiOh-Card" target="_blank" rel="noopener">iloveaimer</a></p>
       <p>{{ t('derivedFrom') }} <a href="https://github.com/kooriookami/yugioh-card" target="_blank" rel="noopener">kooriookami/yugioh-card</a></p>
+      <h3>yugioh-card · MIT</h3>
+      <pre>{{ rendererLicense }}</pre>
+      <h3>{{ t('studioName') }} · GNU AGPL v3</h3>
       <pre>{{ license }}</pre>
     </dialog>
   </div>
@@ -1209,6 +1212,7 @@ import { ElMessage } from 'element-plus';
 import { RenderEvent } from 'leafer-unified';
 import { FieldCenterCard, RushDuelCard, YugiohBackCard, YugiohCard, YugiohSeries2Card } from 'yugioh-card';
 import license from '../../LICENSE?raw';
+import rendererLicense from '../../packages/LICENSE?raw';
 import { version } from '../../package.json';
 import ArtworkInput from './ArtworkInput.vue';
 import CardHotspots from './CardHotspots.vue';

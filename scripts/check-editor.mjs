@@ -307,6 +307,7 @@ try {
   await review.getByRole('button', { name: '打开套卡' }).click();
   await page.locator('.site-footer button').click();
   await page.locator('.credits').getByText('Copyright (c) 2023-present kooriookami', { exact: false }).waitFor();
+  await page.locator('.credits pre').filter({ hasText: 'GNU AFFERO GENERAL PUBLIC LICENSE' }).waitFor();
   await page.keyboard.press('Escape');
   await button('单卡编辑').click();
   await checkToolbar();
