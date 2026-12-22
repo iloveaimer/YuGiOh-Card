@@ -19,64 +19,51 @@
 
 [https://iloveaimer.github.io/YuGiOh-Card/](https://iloveaimer.github.io/YuGiOh-Card/)
 
-Windows x64 builds are on the [releases page](https://github.com/iloveaimer/YuGiOh-Card/releases/latest). See the [changelog](CHANGELOG.md).
+Windows builds are on the [releases page](https://github.com/iloveaimer/YuGiOh-Card/releases/latest). See the [changelog](CHANGELOG.md).
 
 ## Features
 
 | Capability | Details |
 | :---: | :---: |
-| Five card templates | Yu-Gi-Oh!, Rush Duel, card back, field center, and Series 2 |
-| Card lookup | Search by name or passcode, plus random card and five name sources (YGOPro, Simplified Chinese official, Master Duel, NWBBS, CNOCG) |
-| Card sets | Drag to reorder, batch numbering and rarity, linked renaming, set-wide checks |
-| Batch export | Export PNGs in card order or as a ZIP; A4 printing with 9 cards per page and optional cut marks |
-| Text layout | Japanese ruby, symbol insertion, independent left and right Pendulum scales and effect size |
-| Card styling | Name gradients, attribute, level, ATK/DEF, Link arrows, authenticity mark, rarity |
-| Fonts | 20+ built-in fonts; import TTF, OTF, WOFF, and WOFF2 |
-| Drafts and library | Auto-saved drafts; personal library with categories, favorites, and the last 6 versions |
-| Desktop and library | Portable and installer builds for Windows; also usable as an npm library in the browser or Node.js |
+| Templates | Yu-Gi-Oh! / Rush Duel / card back / field center / Series 2, five in total |
+| Lookup | By name or passcode, or draw a random card. Name sources: YGOPro / official SC / Master Duel / NWBBS / CNOCG; alternate artwork switchable |
+| Artwork | Drop or paste an image; pan, zoom, crop and side-by-side compare |
+| Card sets | Drag to reorder; batch numbering and rarity; linked renaming; set-wide checks |
+| Export | Single PNG or set ZIP, 0.5×–5×; A4 print layout |
+| Text and styling | Japanese ruby, symbols, independent Pendulum scales; name gradients, attribute, level, ATK/DEF, Link arrows, rarity |
+| Fonts and saves | 20+ built-in fonts, custom TTF/OTF/WOFF import; auto-saved drafts, 6 recent versions in the library |
+| Desktop and library | Portable and installer builds for Windows; npm library for browser and Node.js |
+| Interface | Accent color, light / dark / system theme; the “ガッチャ！” message can be disabled |
 
 ## Getting started
 
-On Windows x64, choose **Portable** to run the app directly or **Setup** to install it.
+On Windows x64 there are two builds: **Portable** runs without installation, **Setup** installs the app.
 
 ### Single card
 
-The editor opens with the original Blue-Eyes White Dragon artwork. Click the name or effect text in the preview to edit it. Switching between Monster, Spell, Trap and Pendulum keeps the artwork, text and stats you entered.
+Click the name or effect text in the preview to jump to its field. Switching between Monster / Spell / Trap / Pendulum keeps what you entered.
 
-Choose from Yu-Gi-Oh!, Rush Duel, Card Back, Field Center Card and Series 2. With the standard Yu-Gi-Oh! template, **Add to set** copies the card into your current set. You can edit the original and the copy independently.
-
-### More editing tools
-
-| Feature | What you can do |
-| :---: | :---: |
-| **Card search** | Search the OCG database by name or passcode, or choose **Random Card**. |
-| **Translations** | Choose from YGOPro, official Simplified Chinese, Master Duel, NWBBS and CNOCG names. |
-| **Artwork** | Drop or paste an image, pan, zoom, crop or compare two images side by side. |
-| **Card text** | Add furigana, insert symbols such as ① and ●, and adjust each Pendulum Scale and the Pendulum text size. |
-| **Card design** | Change name colors and gradients, attributes, levels, ATK/DEF, Link Arrows, foil stamps and rarity. |
-| **Fonts** | Choose from over 20 built-in fonts or import TTF, OTF, WOFF and WOFF2 files. |
-| **PNG size** | Choose a scale from 0.5× to 5×, subject to browser canvas limits. |
-| **Studio settings** | Pick an accent color, choose a light, dark or system theme, and toggle the “ガッチャ！” message after export. |
+With the Yu-Gi-Oh! template, **Add to set** copies the card into the current set; the two copies edit independently. Switching templates keeps entered content.
 
 ### Card set
 
-The default set in the screenshot contains Blue-Eyes White Dragon, Pot of Greed and Mirror Force. The last two illustrations load online.
+The default set shows Blue-Eyes White Dragon, Pot of Greed and Mirror Force; all are editable.
 
 | Tool | What it does |
 | :---: | :---: |
-| **Set overview** | Drag cards to reorder them. Select several to assign consecutive numbers, change fonts or adjust rarity. |
-| **Rename card** | Preview and update exact references to a name in 「」 in other cards’ effects. |
-| **Check set** | Find duplicate names and numbers, review references and flag crowded text or low-resolution artwork. |
-| **Batch export** | Save individual PNGs or a ZIP in set order. You can also render a batch from JSON files. |
-| **A4 print / PDF** | Open from **Batch export**. Each sheet fits up to nine 59 × 86 mm cards, with optional crop marks. |
+| **Set overview** | Drag to reorder; select several cards to batch-set numbers, fonts and rarity |
+| **Rename card** | Update references to the name inside 「」 in other cards, with a preview before applying |
+| **Check set** | Find duplicate names and numbers, review references, flag crowded text or low-resolution artwork |
+| **Batch export** | Export PNGs in set order or as a ZIP; also render from external JSON |
+| **A4 print / PDF** | Opened from **Batch export**. Up to nine 59 × 86 mm cards per sheet, with optional crop marks |
 
 Print at **actual size (100%)** with headers and footers off.
 
 ### Drafts and backups
 
-Drafts save automatically. After a reload, choose **Resume editing** to recover your draft. In **My library**, search by title or category, mark favorites, duplicate a work or open one of its six most recent saved revisions.
+Drafts save automatically; choose **Resume editing** after a reload. **My library** supports lookup by title or category, favorites, duplication and recent revisions, keeping the last six manual saves per work.
 
-> **Back up your work as JSON before switching devices.** Drafts and saved works stay in the current browser or desktop app. Choose **Export** for one card or **Save set** for the whole set. Keep original artwork and custom fonts separately.
+> **Back up as JSON before switching devices.** Drafts and the library live only in the current browser or desktop app. Use **Export** for one card, **Save set** for the whole set; keep original artwork and custom fonts separately.
 
 ## Shortcuts
 
@@ -87,7 +74,7 @@ Drafts save automatically. After a reload, choose **Resume editing** to recover 
 | `Ctrl + Z` | Undo | Undo set change |
 | `Ctrl + Shift + Z` | Redo | Redo set change |
 
-Use `⌘` instead of `Ctrl` on macOS. Each template and the set keep separate histories of up to 40 steps. Text fields use their own undo and redo while you type.
+Use `⌘` instead of `Ctrl` on macOS. Each template and the set keep separate histories of up to 40 steps; inside a text field, undo and redo apply to that field only.
 
 ## Credits
 
@@ -97,7 +84,8 @@ The name "卡匣" (kǎxiá) is a homophone of "Gatcha", Jaden Yuki's catchphrase
 | :---: | :---: |
 | Card info & translations (Chinese / Japanese / Korean) | [ygocdb.com](https://ygocdb.com/) |
 | English name / description / race | [ygoprodeck.com](https://ygoprodeck.com/) |
-| Card artwork (1200×1200 WebP, all languages) | [ygotoken.com](http://www.ygotoken.com/) |
+| Card artwork (1200×1200 illustration) | [ygotoken.com](http://www.ygotoken.com/) |
+| Card artwork (624×624 cropped, fallback when ygotoken has none) | [ygoprodeck.com](https://ygoprodeck.com/) |
 
 ### Acknowledgments
 
