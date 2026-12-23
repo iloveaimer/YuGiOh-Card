@@ -817,8 +817,19 @@
               :aspect="artworkAspect"
               :variants="artworkVariants"
               @pending="cancelSearch"
-              @change="updateCard"
-            />
+              @change="onArtworkChange"
+            >
+              <template v-if="isYugioh" #actions>
+                <OverframeEditor
+                  :image="formData.image"
+                  :layer="formData.overframe"
+                  :resource-path="resourcePath"
+                  :read-card="buildCardData"
+                  @open="openOverframe"
+                  @apply="applyOverframe"
+                />
+              </template>
+            </ArtworkInput>
           </template>
 
           <template v-if="showCardAttr" #textStyle>
@@ -1215,6 +1226,7 @@ import license from '../../LICENSE?raw';
 import rendererLicense from '../../packages/LICENSE?raw';
 import { version } from '../../package.json';
 import ArtworkInput from './ArtworkInput.vue';
+import OverframeEditor from './OverframeEditor.vue';
 import CardHotspots from './CardHotspots.vue';
 import EditorSections from './EditorSections.vue';
 import EffectInput from './EffectInput.vue';
@@ -1342,7 +1354,7 @@ const getCustomFonts = () => {
 
 // 预览倍率仅用于当前窗口，不改写导入的卡片数据。
 const previewScale = ref(0.5);
-const buildCardData = () => ({ ...toRaw(formData), customFonts: getCustomFonts(), scale: previewScale.value });
+const buildCardData = () => ({ overframe: null, ...toRaw(formData), customFonts: getCustomFonts(), scale: previewScale.value });
 
 // 自定义字体槽位的 i18n 文案 key
 const fontSlotLabelKeys = {
@@ -1835,6 +1847,21 @@ const updateCard = () => {
   setJsonText();
 };
 
+const openOverframe = () => {
+  cancelSearch();
+  artworkInput.value?.cancelLoad();
+};
+const applyOverframe = layer => {
+  if (layer) formData.overframe = layer;
+  else delete formData.overframe;
+  updateCard();
+};
+const onArtworkChange = () => {
+  // 换图后原来的笔迹坐标不再适用。独立导入的透明前景仍可搭配其他背景。
+  if (!formData.overframe?.src) delete formData.overframe;
+  updateCard();
+};
+
 // 原画和异画归属当前草稿，切卡与撤销时一起还原。原画可能来自备用图源。
 const artworkVariants = computed(() => {
   const { cid, artwork, password } = lastLookup.value || {};
@@ -2187,6 +2214,7 @@ const search = async (source, selectedPassword) => {
     lastLookup.value = { ...result.data, cid: result.cid, artwork: image };
     artworkRevision.value++;
     originalArt.value = '';
+    delete formData.overframe;
     if (isYugioh.value) formData.pendulumScaleRight = null;
     Object.assign(formData, result.data, { image });
     previousCard.value = previous;
