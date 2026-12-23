@@ -52,7 +52,7 @@ function createWindow() {
     height: state.height,
     minWidth: 900,
     minHeight: 600,
-    title: '卡匣 · 游戏王卡片创作工作室',
+    title: '卡匣 · 游戏王制卡器',
     icon: join(RENDERER_DIST, 'icon-512.png'),
     autoHideMenuBar: true,
     webPreferences: {
