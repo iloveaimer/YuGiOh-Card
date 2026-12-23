@@ -1,0 +1,147 @@
+// 在网页构建产物上核对出框、撤销及套卡切换。使用内置示例和本地透明图片。
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { unzipSync } from 'fflate';
+import { PDFDocument } from 'pdf-lib';
+import { chromium } from 'playwright';
+import { Canvas, loadImage } from 'skia-canvas';
+import { preview } from 'vite';
+
+const server = await preview({ build: { outDir: process.argv[2] || 'docs' }, preview: { host: '127.0.0.1' } });
+const executablePath = process.env.AGENT_BROWSER_EXECUTABLE_PATH;
+const browser = await chromium.launch(executablePath ? { executablePath } : { channel: 'chrome' });
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, serviceWorkers: 'block' });
+  page.setDefaultTimeout(20000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const button = name => page.getByRole('button', { name, exact: true }).first();
+  const download = async name => {
+    const [file] = await Promise.all([page.waitForEvent('download'), button(name).click()]);
+    return readFile(await file.path());
+  };
+  const readCard = async () => JSON.parse(await download('导出'));
+  const dialog = page.locator('dialog.overframe-dialog[open]');
+  const click = name => dialog.getByRole('button', { name, exact: true }).click();
+  const stage = dialog.locator('.art-stage');
+  const open = () => button('超框卡').click();
+  const checkArtworkActions = async columns => {
+    const actions = page.locator('.image-actions > button');
+    assert.deepEqual(await actions.allInnerTexts(), ['选择图片', '调整构图', '对比卡图', '超框卡']);
+    const positions = await actions.evaluateAll(buttons => buttons.map(b => ({
+      left: b.offsetLeft, top: b.offsetTop, width: b.offsetWidth,
+    })));
+    assert.equal(new Set(positions.map(p => p.left)).size, columns);
+    assert.equal(new Set(positions.map(p => p.top)).size, 4 / columns);
+    assert.ok(positions.every(p => Math.abs(p.width - positions[0].width) <= 1));
+    assert.ok(await page.locator('.artwork-input').evaluate(el => el.scrollWidth <= el.clientWidth));
+  };
+  const capture = async name => {
+    if (process.env.EDITOR_SCREENSHOTS) {
+      await page.locator('.card-view').screenshot({ path: 'output/overframe-' + name + '.png' });
+    }
+  };
+  await page.route('**://images.weserv.nl/**', route => route.fulfill({
+    path: 'src/assets/image/blue-eyes-old.jpg', headers: { 'access-control-allow-origin': '*' },
+  }));
+  await page.goto(server.resolvedUrls.local[0], { waitUntil: 'networkidle' });
+  await button('卡图').click();
+  await checkArtworkActions(4);
+  const base = await readCard();
+  await open();
+  await click('全幅出框');
+  await click('取消');
+  assert.deepEqual(await readCard(), base);
+  await open();
+  await click('应用');
+  const sample = await readCard();
+  assert.equal(sample.image, base.image);
+  assert.equal(sample.overframe.strokes.length, 5);
+  assert.ok(sample.overframe.strokes.every(stroke => stroke.polygon));
+  const image = await download('导出图片');
+  assert.ok(image.length > 1000000);
+  await capture('sample');
+  await open();
+  await click('全幅出框');
+  await click('局部出框');
+  await click('勾边');
+  for (const [x, y] of [[0.2, 0.1], [0.3, 0.12], [0.3, 0.24]]) {
+    const box = await stage.boundingBox();
+    await stage.click({ position: { x: x * box.width, y: y * box.height } });
+  }
+  await click('闭合选区');
+  await click('画笔');
+  await click('擦除');
+  await stage.click({ position: { x: 92, y: 86 } });
+  await click('撤销笔画');
+  await click('重做笔画');
+  await click('移动');
+  await dialog.getByLabel('水平偏移').fill('21');
+  await stage.press('Shift+ArrowDown');
+  await click('应用');
+  const edited = (await readCard()).overframe;
+  assert.equal(edited.x, 21);
+  assert.equal(edited.y, sample.overframe.y + 10);
+  assert.equal(edited.strokes.length, 7);
+  assert.equal(edited.strokes.at(-1).erase, true);
+  await page.locator('.overframe-entry .el-switch').click();
+  assert.equal((await readCard()).overframe.enabled, false);
+  await button('移除超框').click();
+  assert.deepEqual(await readCard(), base);
+
+  await open();
+  await click('全幅出框');
+  await click('应用');
+  assert.ok((await readCard()).overframe.full);
+  await capture('full');
+  await button('套卡制作').click();
+  await button('插画').click();
+  await checkArtworkActions(4);
+  assert.equal((await readCard()).overframe, undefined);
+  await open();
+  await dialog.locator('input[type=file]').setInputFiles('src/assets/yugioh-card/yugioh/image/attribute-light.png');
+  await dialog.getByText('用当前卡图').waitFor();
+  await click('局部出框');
+  await click('应用');
+  const art = (await readCard()).overframe;
+  assert.match(art.src, /^data:image\/(png|webp);base64,/);
+  await page.locator('.card-entry').nth(1).click();
+  assert.equal((await readCard()).overframe, undefined);
+  await page.locator('.card-entry').first().click();
+  assert.deepEqual((await readCard()).overframe, art);
+  const set = JSON.parse(await download('保存套卡'));
+  assert.deepEqual(set.cards[0].overframe, art);
+  assert.equal(set.cards[1].overframe, undefined);
+  await page.locator('.export-controls .el-select').click();
+  await page.getByRole('option', { name: '0.5x', exact: true }).click();
+  const single = await download('导出图片');
+  await button('批量导出').click();
+  const bundle = unzipSync(await download('打包 PNG 为 ZIP'));
+  assert.equal(Object.keys(bundle).length, 3);
+  // 下载和打包分别使用 data URL 与 Blob，PNG 编码可能不同，应比对解码后的像素。
+  const pixels = async bytes => {
+    const img = await loadImage(Buffer.from(bytes));
+    assert.deepEqual([img.width, img.height], [697, 1015]);
+    const ctx = new Canvas(img.width, img.height).getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    return Buffer.from(ctx.getImageData(0, 0, img.width, img.height).data);
+  };
+  const [one, zipped] = await Promise.all([single, Object.values(bundle)[0]].map(pixels));
+  assert.ok(one.equals(zipped), '同一张出框卡在单卡和套卡中的 PNG 像素应一致');
+  await button('批量导出').click();
+  await button('A4 打印 / PDF').click();
+  await page.locator('.print-settings svg image').nth(2).waitFor({ state: 'attached' });
+  const pdf = await PDFDocument.load(await download('下载 PDF'));
+  assert.equal(pdf.getPageCount(), 1);
+  await open();
+  await page.setViewportSize({ width: 390, height: 800 });
+  assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await click('取消');
+  await page.setViewportSize({ width: 320, height: 800 });
+  await checkArtworkActions(2);
+  assert.deepEqual(errors, []);
+  console.log('出框示范、模式切换、勾边、擦除、撤销重做、移动、PNG、独立前景、套卡隔离、ZIP 与 PDF 检查通过');
+} finally {
+  await browser.close();
+  await server.close();
+}
