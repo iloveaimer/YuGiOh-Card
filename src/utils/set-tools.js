@@ -90,13 +90,18 @@ function punctuationIssue(text, language) {
   return !!stack.length;
 }
 
+export function cardArtwork(card) {
+  return card.image || (card.overframe?.enabled && card.overframe.src) || '';
+}
+
 export function reviewCard(card, imageSize) {
   const issues = [];
   if (!card.name?.trim()) issues.push('checkEmptyName');
   else if (textWidth(card.name) * (card.nameZoom || 1) > 14) issues.push('checkLongName');
-  if (!card.image) issues.push('checkNoArt');
+  const image = cardArtwork(card);
+  if (!image) issues.push('checkNoArt');
   else if (imageSize?.failed) issues.push('checkArtFailed');
-  else if (imageSize && !/^data:image\/svg\+xml|\.svg(?:[?#]|$)/i.test(card.image)) {
+  else if (imageSize && !/^data:image\/svg\+xml|\.svg(?:[?#]|$)/i.test(image)) {
     const target = card.type === 'pendulum' ? 1205 : 1054;
     if (Math.min(imageSize.width, imageSize.height) < target) issues.push('checkSmallArt');
   }

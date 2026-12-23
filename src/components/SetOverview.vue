@@ -24,8 +24,8 @@
           <span class="number">{{ String(i + 1).padStart(2, '0') }}</span>
           <span class="preview">
             <img
-              v-if="slot.url || cards[i].image"
-              :src="slot.url || cards[i].image"
+              v-if="slot.url || cardArtwork(cards[i])"
+              :src="slot.url || cardArtwork(cards[i])"
               :class="{ full: slot.url }"
               alt=""
               draggable="false"
@@ -121,7 +121,7 @@
 import { ArrowLeft, ArrowRight, Picture } from '@element-plus/icons-vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, shallowRef, toRaw, watch } from 'vue';
 import { t } from '@/i18n';
-import { FONT_OPTIONS, moveItem, planBatch, sharedFonts, standardRarities } from '@/utils/set-tools';
+import { cardArtwork, FONT_OPTIONS, moveItem, planBatch, sharedFonts, standardRarities } from '@/utils/set-tools';
 
 const props = defineProps({
   cards: { type: Array, required: true },

@@ -5,6 +5,12 @@ export const cardFileName = (name, fallback = '卡片') =>
 
 // 单卡和批量导出均用独立画布。导出倍率以原卡尺寸为基准，不受预览缩放和屏幕像素比影响。
 async function renderCard(Card, resourcePath, data, scale, target) {
+  // 损坏的前景图不能被静默略过，否则整套导出仍会显示成功。
+  if (data.overframe?.enabled && data.overframe.src) {
+    const foreground = new Image();
+    foreground.src = data.overframe.src;
+    await foreground.decode();
+  }
   const card = new Card({
     view: document.createElement('div'),
     resourcePath,

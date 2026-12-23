@@ -32,8 +32,8 @@
         @keydown.alt.down.prevent="move(index, index + 1)"
       >
         <img
-          v-if="item.image"
-          :src="item.image"
+          v-if="cardArtwork(item)"
+          :src="cardArtwork(item)"
           draggable="false"
           alt=""
           @load="measure"
@@ -245,7 +245,7 @@ import SetOutput from './SetOutput.vue';
 import SetOverview from './SetOverview.vue';
 import { t } from '@/i18n';
 import { renameInSet } from '@/utils/card-set';
-import { reviewCard } from '@/utils/set-tools';
+import { cardArtwork, reviewCard } from '@/utils/set-tools';
 
 const props = defineProps({
   cards: { type: Array, required: true },
@@ -290,12 +290,12 @@ function measure(event) {
     ? { failed: true }
     : { width: image.naturalWidth, height: image.naturalHeight });
 }
-watch(() => props.cards.map(card => card.image), images => {
+watch(() => props.cards.map(cardArtwork), images => {
   const used = new Set(images);
   for (const src of dimensions.keys()) if (!used.has(src)) dimensions.delete(src);
 });
 const diagnostics = computed(() => props.cards.flatMap((card, index) => {
-  const image = dimensions.get(card.image);
+  const image = dimensions.get(cardArtwork(card));
   const issues = reviewCard(card, image);
   return issues.length ? [{ index, image, issues }] : [];
 }));

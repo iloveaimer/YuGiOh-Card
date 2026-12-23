@@ -1,5 +1,20 @@
 import { cardIcon } from './card-symbols.js';
 
+function validOverframe(layer) {
+  const between = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
+  if (typeof layer.enabled !== 'boolean' || typeof layer.full !== 'boolean' ||
+      typeof layer.src !== 'string' || (layer.src && !/^data:image\/(?:png;base64,iVBORw0KGgo|webp;base64,UklGR)[a-zA-Z0-9+/]+={0,2}$/.test(layer.src)) ||
+      !between(layer.ratio, 0.1, 10) || !between(layer.zoom, 0.1, 4) ||
+      !between(layer.x, -6000, 6000) || !between(layer.y, -6000, 6000) ||
+      (layer.frameOpacity != null && !between(layer.frameOpacity, 0, 1)) ||
+      !between(layer.opacity, 0, 1) || !Array.isArray(layer.strokes)) return false;
+  return layer.strokes.every(stroke => stroke && typeof stroke.erase === 'boolean' &&
+    Array.isArray(stroke.points) && (stroke.polygon === true
+      ? stroke.points.length >= 6 : stroke.polygon == null && between(stroke.size, 0.0001, 3)) &&
+    stroke.points.length >= 2 && stroke.points.length % 2 === 0 &&
+    stroke.points.every(n => between(n, -100, 100)));
+}
+
 // 外部卡片数据的字段归一化。
 //
 // 其它制卡器导出的 JSON 字段名各不相同，这里只做「同义字段认领」，
@@ -100,6 +115,7 @@ export function readCardData(raw, defaults) {
     throw new TypeError('Expected a card object');
   }
   const data = { ...defaults, ...(isForeignCard(raw) ? normalizeForeignCard(raw) : raw) };
+  if (data.overframe != null && !validOverframe(data.overframe)) throw new TypeError('Invalid overframe');
   if ('icon' in data && (data.type === 'spell' || data.type === 'trap')) {
     data.icon = cardIcon(data.type, data.icon);
   }
