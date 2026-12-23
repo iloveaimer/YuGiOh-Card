@@ -9,6 +9,15 @@
       >
       <el-icon v-else :size="32"><Picture /></el-icon>
       <el-button
+        v-if="original"
+        class="restore-image"
+        size="small"
+        :icon="RefreshLeft"
+        @click="replace(original)"
+      >
+        {{ t('restoreImage') }}
+      </el-button>
+      <el-button
         v-if="image"
         size="small"
         type="danger"
@@ -48,8 +57,7 @@
         >
       </button>
     </div>
-    <p>{{ t('imageHint') }}</p>
-    <div class="image-actions">
+    <div class="image-actions" role="group" :aria-label="t('artwork')">
       <input
         ref="fileInput"
         hidden
@@ -57,7 +65,14 @@
         accept="image/*"
         @change="selectFile"
       >
-      <el-button size="small" :icon="Upload" @click="fileInput.click()">{{ t('chooseImage') }}</el-button>
+      <el-button
+        size="small"
+        type="primary"
+        :icon="Upload"
+        @click="fileInput.click()"
+      >
+        {{ t('chooseImage') }}
+      </el-button>
       <ArtworkCrop
         v-if="image"
         :key="revision"
@@ -66,16 +81,9 @@
         @apply="applyCrop"
       />
       <ArtworkCompare v-if="image" :image="image" :original="original" />
-      <el-button
-        v-if="original"
-        size="small"
-        text
-        @click="replace(original)"
-      >
-        {{ t('restoreImage') }}
-      </el-button>
+      <slot name="actions" />
     </div>
-    <form class="image-actions" @submit.prevent="url && replace(url)">
+    <form class="image-url" @submit.prevent="url && replace(url)">
       <el-input
         v-model.trim="url"
         size="small"
@@ -92,16 +100,18 @@
         {{ t('confirm') }}
       </el-button>
     </form>
+    <p class="image-hint">{{ t('imageHint') }}</p>
   </div>
 </template>
 
 <script setup>
-import { Close, Link, Loading, Picture, Upload } from '@element-plus/icons-vue';
+import { Close, Link, Loading, Picture, RefreshLeft, Upload } from '@element-plus/icons-vue';
 import { computed, onBeforeUnmount, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import ArtworkCompare from './ArtworkCompare.vue';
 import ArtworkCrop from './ArtworkCrop.vue';
 import { t } from '@/i18n';
+import { readImage } from '@/utils/read-image.js';
 
 const props = defineProps({
   aspect: Number,
@@ -122,37 +132,6 @@ const url = ref('');
 const revision = ref(0);
 const fileInput = ref(null);
 let request = 0;
-
-// 保留轻量图片原始数据。大图解码后缩小，限制 JSON 和草稿占用。
-async function readImage(file) {
-  if (!file.type.startsWith('image/')) throw new TypeError('Expected an image');
-  const src = URL.createObjectURL(file);
-  try {
-    const img = new Image();
-    img.src = src;
-    await img.decode();
-    const longest = Math.max(img.naturalWidth, img.naturalHeight);
-    if (!longest) throw new TypeError('Invalid image size');
-    if (file.size <= 400 * 1024 && longest <= 2400) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
-    const scale = Math.min(1, 1600 / longest);
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
-    const ctx = canvas.getContext('2d');
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/webp', 0.95);
-  } finally {
-    URL.revokeObjectURL(src);
-  }
-}
 
 function replace(src) {
   request++;
@@ -187,11 +166,14 @@ function selectFile(event) {
   event.target.value = '';
 }
 
-defineExpose({ loadFile });
+defineExpose({ loadFile, cancelLoad: () => { request++; } });
 onBeforeUnmount(() => { request++; });
 </script>
 
 <style scoped>
+.artwork-input {
+  container-type: inline-size;
+}
 .image-preview {
   position: relative;
   display: grid;
@@ -212,6 +194,10 @@ onBeforeUnmount(() => { request++; });
   position: absolute;
   top: 8px;
   right: 8px;
+}
+.image-preview .restore-image {
+  right: auto;
+  left: 8px;
 }
 .variant-loading {
   display: flex;
@@ -238,10 +224,11 @@ onBeforeUnmount(() => { request++; });
   0% { background-position: 100% 50%; }
   100% { background-position: 0 50%; }
 }
-.variant-empty {
+.variant-empty, .image-hint {
   margin: 8px 0 0;
   color: var(--secondary-ink);
   font-size: 12px;
+  line-height: 1.5;
 }
 .variant-strip {
   position: relative;
@@ -278,19 +265,37 @@ onBeforeUnmount(() => { request++; });
   border-color: var(--el-color-primary);
   box-shadow: 0 0 0 1px var(--el-color-primary);
 }
-.artwork-input p {
-  margin: 6px 0 12px;
-  color: var(--secondary-ink);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.image-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+.image-actions, .image-url {
   gap: 6px;
   margin-top: 8px;
 }
-.image-actions .el-input { flex: 1; }
-.image-actions > :deep(.el-button) { margin-left: 0; }
+.image-actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+.image-actions > :deep(.el-button) {
+  flex: 1 1 0;
+  margin: 0;
+  padding-inline: 4px;
+  transition-property: color, background-color, border-color;
+}
+.image-url {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.image-url .el-input { grid-column: span 3; }
+.image-url .el-button { padding-inline: 4px; }
+.image-actions > :deep(.el-button), .image-url > * {
+  height: 32px;
+  border-radius: 6px;
+}
+@container (max-width: 560px) {
+  .image-actions:not(:lang(zh)) > :deep(.el-button) { flex-basis: calc(50% - 3px); }
+}
+@container (max-width: 339px) {
+  .image-actions > :deep(.el-button) { flex-basis: calc(50% - 3px); }
+}
+@media (pointer: coarse) {
+  .image-actions > :deep(.el-button), .image-url > * { height: 40px; }
+}
 </style>
