@@ -2,6 +2,7 @@ import { Group, Image, Rect, Text } from 'leafer-unified';
 import { Card } from '../card/index.js';
 import { CompressText } from '../compress-text/index.js';
 import { collectFontFamilies, formatAstralText, numberToFull } from '../utils/index.js';
+import { OverframeLayer } from './overframe.js';
 import scStyle from './style/sc-style.js';
 import tcStyle from './style/tc-style.js';
 import jpStyle from './style/jp-style.js';
@@ -64,10 +65,13 @@ export class YugiohCard extends Card {
   spellTrapLeaf = null;
   imageLeaf = null;
   maskLeaf = null;
+  overframeLeaf = null;
   pendulumLeaf = null;
   pendulumDescriptionLeaf = null;
   packageLeaf = null;
   linkArrowLeaf = null;
+  dimLinkArrowLeaf = null;
+  linkArrowImages = [];
   effectLeaf = null;
   descriptionLeaf = null;
   atkDefLinkLeaf = null;
@@ -97,6 +101,7 @@ export class YugiohCard extends Card {
     attribute: 'dark',
     icon: '',
     image: '',
+    overframe: null,
     cardType: 'normal',
     pendulumType: 'normal-pendulum',
     level: 0,
@@ -139,7 +144,7 @@ export class YugiohCard extends Card {
   draw() {
     this.runDrawSteps([
       'drawCard', 'drawName', 'drawAttribute', 'drawLevel', 'drawRank',
-      'drawSpellTrap', 'drawImage', 'drawMask', 'drawPendulum',
+      'drawSpellTrap', 'drawImage', 'drawMask', 'drawOverframe', 'drawPendulum',
       'drawPendulumDescription', 'drawPackage', 'drawLinkArrow',
       'drawEffect', 'drawDescription', 'drawAtkDefLink', 'drawPassword',
       'drawCopyright', 'drawLaser', 'drawRare', 'drawAttributeRare',
@@ -157,6 +162,7 @@ export class YugiohCard extends Card {
 
   drawName() {
     const { name } = this.style;
+    const color = this.data.color || (this.hasOverframe ? '#fff' : this.autoNameColor);
 
     this.leaf('nameLeaf', CompressText).set({
       text: this.displayText(this.data.name, name),
@@ -166,19 +172,20 @@ export class YugiohCard extends Card {
       letterSpacing: name.letterSpacing || 0,
       wordSpacing: name.wordSpacing || 0,
       textAlign: this.data.align || 'left',
-      color: this.data.color || this.autoNameColor,
+      color,
+      outline: this.hasOverframe ? (/^(black|#000(?:000)?)$/i.test(color) ? '#fff' : '#231917') : '',
       gradient: this.data.gradient,
       gradientColor1: this.data.gradientColor1,
       gradientColor2: this.data.gradientColor2,
       rtFontSize: name.rtFontSize,
       rtTop: name.rtTop,
-      rtColor: this.autoNameColor,
+      rtColor: this.hasOverframe ? color : this.autoNameColor,
       firstLineCompress: this.data.language === 'en',
       width: this.showAttribute ? 1033 : 1161,
       height: 200,
       x: 116,
       y: name.top,
-      zIndex: 10,
+      zIndex: this.hasOverframe ? 25 : 10,
     });
   }
 
@@ -188,7 +195,7 @@ export class YugiohCard extends Card {
       x: 1163,
       y: 96,
       visible: this.showAttribute,
-      zIndex: 10,
+      zIndex: this.hasOverframe ? 25 : 10,
     });
   }
 
@@ -214,7 +221,7 @@ export class YugiohCard extends Card {
 
     levelLeaf.set({
       visible: this.showLevel,
-      zIndex: 10,
+      zIndex: this.hasOverframe ? 25 : 10,
     });
   }
 
@@ -239,7 +246,7 @@ export class YugiohCard extends Card {
 
     rankLeaf.set({
       visible: this.showRank,
-      zIndex: 10,
+      zIndex: this.hasOverframe ? 25 : 10,
     });
   }
 
@@ -266,6 +273,7 @@ export class YugiohCard extends Card {
 
     rightText.set({
       text: rightBracket,
+      outline: this.hasOverframe ? '#fff' : '',
       fontFamily: spellTrap.fontFamily,
       fontSize: spellTrap.fontSize,
       letterSpacing,
@@ -284,6 +292,7 @@ export class YugiohCard extends Card {
 
     leftText.set({
       text: leftBracket + this.spellTrapName,
+      outline: this.hasOverframe ? '#fff' : '',
       fontFamily: spellTrap.fontFamily,
       fontSize: spellTrap.fontSize,
       letterSpacing,
@@ -299,7 +308,7 @@ export class YugiohCard extends Card {
 
     spellTrapLeaf.set({
       visible: ['spell', 'trap'].includes(this.data.type),
-      zIndex: 10,
+      zIndex: this.hasOverframe ? 25 : 10,
     });
   }
 
@@ -310,7 +319,8 @@ export class YugiohCard extends Card {
       height: pendulum ? 1205 : 1054,
       x: pendulum ? 94 : 170,
       y: pendulum ? 364 : 375,
-      visible: this.data.image,
+      // 用原图出框时只绘制变换后的插画，否则透明处会露出缩小的第二份主体。
+      visible: !!this.data.image && (!this.hasOverframe || !!this.data.overframe.src),
     });
   }
 
@@ -322,6 +332,20 @@ export class YugiohCard extends Card {
       y: this.data.type === 'pendulum' ? 342 : 322,
       zIndex: 20,
     });
+  }
+
+  get hasOverframe() {
+    return !!(this.data.overframe?.enabled && (this.data.overframe.src || this.data.image));
+  }
+
+  drawOverframe(guide = false) {
+    if (!this.hasOverframe) {
+      if (this.overframeLeaf) this.overframeLeaf.visible = false;
+      return;
+    }
+    const layer = this.leaf('overframeLeaf', OverframeLayer);
+    layer.visible = true;
+    layer.renderArt(this.data, guide);
   }
 
   drawPendulum() {
@@ -380,6 +404,7 @@ export class YugiohCard extends Card {
     const packageLeaf = this.leaf('packageLeaf', CompressText);
     packageLeaf.set({
       text: this.data.package,
+      outline: this.hasOverframe ? (this.data.cardType === 'xyz' && this.data.type === 'monster' ? '#222' : '#fff') : '',
       fontFamily: this.passwordFontFamily,
       fontSize: 40,
       color: this.data.type === 'monster' && this.data.cardType === 'xyz' ? 'white' : 'black',
@@ -397,46 +422,27 @@ export class YugiohCard extends Card {
   }
 
   drawLinkArrow() {
-    this.leaf('linkArrowLeaf', Group, group => {
-      for (let i = 0; i < 8; i++) {
-        group.add(new Image());
-      }
-    });
+    const isLink = this.data.type === 'monster' && this.data.cardType === 'link';
+    if (this.linkArrowLeaf) this.linkArrowLeaf.visible = isLink;
+    if (this.dimLinkArrowLeaf) this.dimLinkArrowLeaf.visible = isLink && this.hasOverframe;
+    if (!isLink) return;
 
-    const arrowOnList = [
-      { x: 555, y: 278, url: this.baseImage + '/arrow-up-on.png' },
-      { x: 1130, y: 299, url: this.baseImage + '/arrow-right-up-on.png' },
-      { x: 1223, y: 761, url: this.baseImage + '/arrow-right-on.png' },
-      { x: 1130, y: 1336, url: this.baseImage + '/arrow-right-down-on.png' },
-      { x: 555, y: 1428, url: this.baseImage + '/arrow-down-on.png' },
-      { x: 95, y: 1336, url: this.baseImage + '/arrow-left-down-on.png' },
-      { x: 71, y: 758, url: this.baseImage + '/arrow-left-on.png' },
-      { x: 95, y: 299, url: this.baseImage + '/arrow-left-up-on.png' },
+    // 未点亮的箭头属于内框，出框时让主体盖住它们。点亮方向始终显示在最上层。
+    const front = this.leaf('linkArrowLeaf', Group, group => { group.zIndex = 120; });
+    const back = this.hasOverframe
+      ? this.leaf('dimLinkArrowLeaf', Group, group => { group.zIndex = 20.5; })
+      : front;
+    const positions = [
+      ['up', 555, 278], ['right-up', 1130, 299], ['right', 1223, 761],
+      ['right-down', 1130, 1336], ['down', 555, 1428], ['left-down', 95, 1336],
+      ['left', 71, 758], ['left-up', 95, 299],
     ];
-
-    const arrowOffList = [
-      { x: 555, y: 278, url: this.baseImage + '/arrow-up-off.png' },
-      { x: 1130, y: 299, url: this.baseImage + '/arrow-right-up-off.png' },
-      { x: 1223, y: 761, url: this.baseImage + '/arrow-right-off.png' },
-      { x: 1130, y: 1336, url: this.baseImage + '/arrow-right-down-off.png' },
-      { x: 555, y: 1428, url: this.baseImage + '/arrow-down-off.png' },
-      { x: 95, y: 1336, url: this.baseImage + '/arrow-left-down-off.png' },
-      { x: 71, y: 758, url: this.baseImage + '/arrow-left-off.png' },
-      { x: 95, y: 299, url: this.baseImage + '/arrow-left-up-off.png' },
-    ];
-
-    this.linkArrowLeaf.children.forEach((arrow, index) => {
-      const showArrow = this.data.arrowList?.includes(index + 1);
-      arrow.set({
-        url: showArrow ? arrowOnList[index].url : arrowOffList[index].url,
-        x: showArrow ? arrowOnList[index].x : arrowOffList[index].x,
-        y: showArrow ? arrowOnList[index].y : arrowOffList[index].y,
-      });
-    });
-
-    this.linkArrowLeaf.set({
-      visible: this.data.type === 'monster' && this.data.cardType === 'link',
-      zIndex: 120,
+    positions.forEach(([direction, x, y], index) => {
+      const lit = this.data.arrowList?.includes(index + 1);
+      const group = lit ? front : back;
+      const arrow = this.linkArrowImages[index] ??= new Image({ x, y });
+      if (arrow.parent !== group) group.add(arrow);
+      arrow.url = `${this.baseImage}/arrow-${direction}-${lit ? 'on' : 'off'}.png`;
     });
   }
 
@@ -597,6 +603,7 @@ export class YugiohCard extends Card {
   drawPassword() {
     this.leaf('passwordLeaf', CompressText).set({
       text: this.data.password,
+      outline: this.hasOverframe ? (this.data.cardType === 'xyz' && this.data.type === 'monster' ? '#222' : '#fff') : '',
       fontFamily: this.passwordFontFamily,
       fontSize: 40,
       color: this.data.type === 'monster' && this.data.cardType === 'xyz' ? 'white' : 'black',

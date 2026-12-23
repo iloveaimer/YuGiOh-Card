@@ -80,6 +80,7 @@ export class CompressText extends Group {
       textAlign: 'justify',
       textJustifyLast: false,
       color: 'black',
+      outline: '',
       strokeWidth: 0,
       gradient: false,
       gradientColor1: '#999999',
@@ -456,9 +457,9 @@ export class CompressText extends Group {
       fontWeight: ruby.bold ? 'bold' : this.fontWeight,
       lineHeight: this.fontSize * this.lineHeight * this.fontScale,
       fill: this.color,
-      stroke: this.strokeWidth ? this.color : null,
-      strokeWidth: this.strokeWidth,
-      strokeAlign: 'center',
+      stroke: this.outline || (this.strokeWidth ? this.color : null),
+      strokeWidth: this.outline ? this.fontSize * 0.035 : this.strokeWidth,
+      strokeAlign: this.outline ? 'outside' : 'center',
       letterSpacing: this.letterSpacing,
     };
   }
@@ -477,9 +478,9 @@ export class CompressText extends Group {
       fontWeight: this.rtFontWeight,
       lineHeight: this.rtFontSize * this.rtLineHeight * this.fontScale,
       fill: this.rtColor,
-      stroke: this.rtStrokeWidth ? this.color : null,
-      strokeWidth: this.rtStrokeWidth,
-      strokeAlign: 'center',
+      stroke: this.outline || (this.rtStrokeWidth ? this.color : null),
+      strokeWidth: this.outline ? this.rtFontSize * 0.06 : this.rtStrokeWidth,
+      strokeAlign: this.outline ? 'outside' : 'center',
       letterSpacing: this.rtLetterSpacing,
     };
   }
