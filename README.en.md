@@ -28,6 +28,7 @@ Windows builds are on the [releases page](https://github.com/iloveaimer/YuGiOh-C
 | Templates | Yu-Gi-Oh! / Rush Duel / card back / field center / Series 2, five in total |
 | Lookup | By name or passcode, or draw a random card. Name sources: YGOPro / official SC / Master Duel / NWBBS / CNOCG; alternate artwork switchable |
 | Artwork | Drop or paste an image; pan, zoom, crop and side-by-side compare |
+| Extended Art | Paint or outline the part past the art frame; card name outlined, text box opacity adjustable |
 | Card sets | Drag to reorder; batch numbering and rarity; linked renaming; set-wide checks |
 | Export | Single PNG or set ZIP, 0.5×–5×; A4 print layout |
 | Text and styling | Japanese ruby, symbols, independent Pendulum scales; name gradients, attribute, level, ATK/DEF, Link arrows, rarity |
@@ -44,6 +45,14 @@ On Windows x64 there are two builds: **Portable** runs without installation, **S
 Click the name or effect text in the preview to jump to its field. Switching between Monster / Spell / Trap / Pendulum keeps what you entered.
 
 With the Yu-Gi-Oh! template, **Add to set** copies the card into the current set; the two copies edit independently. Switching templates keeps entered content.
+
+### Extended Art
+
+**Extended Art** in the Artwork panel: Full art fills the card with the whole illustration; Selective paints or outlines the part that extends past the art frame.
+
+Three tools: Move, Outline and Brush. The brush has Reveal and Erase directions — hold Alt to invert, `[` `]` to resize. Outline takes points along the silhouette; press Enter or click the first point to close, and switch to Erase to cut holes.
+
+Move nudges with the arrow keys, Shift for larger steps, and one click re-centres the offset. Undo and redo sit at the right of the toolbar, and Ctrl+Z / Ctrl+Shift+Z work too. The card name gains an outline, and the text box reveals the art at the chosen opacity.
 
 ### Card set
 
