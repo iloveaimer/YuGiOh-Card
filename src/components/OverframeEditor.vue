@@ -710,6 +710,7 @@ onBeforeUnmount(dispose);
   gap: 8px;
   align-items: center;
 }
+.controls:lang(ja) > label { grid-template-columns: 106px minmax(0, 1fr) 40px; }
 .note { gap: 8px; align-items: flex-start; }
 .note .hint { flex: 1; font-size: 12px; }
 .note .el-button { margin: -4px -6px 0 0; flex: none; }
@@ -817,9 +818,40 @@ label input[type=checkbox] { flex: none; margin: 0; }
 output { font-variant-numeric: tabular-nums; width: 5ch; text-align: right; }
 .actions { justify-content: flex-end; }
 .actions .el-button, .buttons .el-button { margin: 0; }
+.tools:not(:lang(zh)) kbd { display: none; }
 @media (max-width: 690px) {
-  .layout { display: grid; padding: 12px; gap: 14px; }
-  .art-stage { width: min(100%, 31dvh); }
-  .controls { width: 100%; gap: 10px; }
+  .layout {
+    flex-direction: column;
+    box-sizing: border-box;
+    max-height: 94dvh;
+    padding: 12px;
+    gap: 12px;
+  }
+  .art-stage { flex: none; width: min(100%, 26dvh); }
+  .controls {
+    width: 100%;
+    flex: 0 1 auto;
+    min-height: 0;
+    grid-auto-rows: max-content;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scroll-padding-bottom: 54px;
+    gap: 10px;
+  }
+  .options { min-height: 0; }
+  .actions {
+    position: sticky;
+    bottom: 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--el-border-color-light);
+    background: var(--el-bg-color);
+  }
+  .note .el-button { margin-right: 0; }
+}
+@media (max-width: 380px) {
+  .tools kbd, .tools:not(:lang(zh)) svg { display: none; }
+  .options .buttons button { min-width: 0; padding-inline: 8px; }
+  .edges { gap: 3px; }
+  .edges button { font-size: 11px; padding-inline: 0; }
 }
 </style>
