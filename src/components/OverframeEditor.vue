@@ -48,7 +48,7 @@
         @keydown.down.prevent="nudge(0, 1, $event)"
       >
         <div ref="view" class="art-view" />
-        <i v-if="cursor && brushing" :style="cursor" />
+        <i v-if="cursor && brushing" :style="{ ...cursor, width: size / 13.94 + '%' }" />
         <svg v-if="vertices.length" viewBox="0 0 1394 2031" aria-hidden="true">
           <polygon :points="vertices.join(' ')" />
           <circle
@@ -468,7 +468,7 @@ function begin(event) {
 }
 function drag(event) {
   const { x, y } = position(event);
-  if (brushing.value) cursor.value = { left: x / 13.94 + '%', top: y / 20.31 + '%', width: size.value / 13.94 + '%' };
+  if (brushing.value) cursor.value = { left: x / 13.94 + '%', top: y / 20.31 + '%' };
   if (pointer?.id !== event.pointerId) return;
   const { stroke, rect } = pointer;
   if (!stroke) return move(rect.x + x - pointer.x, rect.y + y - pointer.y);
@@ -493,7 +493,7 @@ function step(redo) {
   refresh();
 }
 function shortcut(event) {
-  if (event.target.closest?.('input, textarea, select')) return;
+  if (!draft.value || event.isComposing || event.target.closest?.('input[type=number], textarea, select')) return;
   const key = event.key.toLowerCase();
   if (event.ctrlKey || event.metaKey) {
     if (!['z', 'y'].includes(key)) return;
@@ -504,16 +504,16 @@ function shortcut(event) {
   if (event.altKey) return;
   if (['v', 'l', 'b'].includes(key)) {
     event.preventDefault();
-    direction.value = 'paint';
     setTool({ v: 'move', l: 'polygon', b: 'brush' }[key]);
+    direction.value = 'paint';
   } else if (key === 'e' && tool.value === 'brush') {
     event.preventDefault();
     direction.value = 'erase';
     refresh();
-  } else if (key === '[' || key === ']') {
+  } else if (brushing.value && (key === '[' || key === ']')) {
     event.preventDefault();
     size.value = Math.max(6, Math.min(340, size.value + (key === ']' ? 10 : -10)));
-  } else if (key === 'enter' && tool.value === 'polygon') {
+  } else if (key === 'enter' && event.target === stage.value && vertices.value.length >= 3) {
     event.preventDefault();
     completePolygon();
   } else if (key === 'escape' && vertices.value.length) {
