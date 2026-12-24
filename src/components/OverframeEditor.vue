@@ -195,7 +195,7 @@
             {{ t('cropZoom') }}
             <input
               type="range"
-              :min="draft.src ? 10 : 76"
+              :min="minZoom"
               max="400"
               :value="Math.round(draft.zoom * 100)"
               :disabled="!!vertices.length"
@@ -312,9 +312,20 @@ function start(layer) {
   card.setData({ overframe: layer });
 }
 
+function minimumZoom(ratio, subject) {
+  if (subject) return 10;
+  const side = card.data.type === 'pendulum' ? 1205 : 1054;
+  return Math.min(400, Math.ceil(side * Math.max(1, ratio) / 1394 * 100));
+}
+const minZoom = computed(() => draft.value ? minimumZoom(draft.value.ratio, draft.value.src) : 10);
+
 function placement(ratio, subject, full) {
-  const zoom = subject ? Math.min(1, ratio * 1.25) : full ? Math.max(1, 2031 / 1394 * ratio) : 1.1;
-  return { x: 0, y: full && !subject ? 256 : 0, zoom: Math.min(4, Math.ceil(zoom * 100 - 1e-8) / 100) };
+  // 底图铺满卡面，独立前景则对准插画窗，给竖向主体留出头顶空间。
+  const zoom = subject ? Math.min(1.04, ratio * 1.24) : full ? Math.max(1, 2031 / 1394 * ratio) : 1.1;
+  return {
+    x: 0, y: full && !subject ? 256 : card.data.type === 'pendulum' ? 54 : 142,
+    zoom: Math.min(400, Math.max(minimumZoom(ratio, subject), Math.ceil(zoom * 100 - 1e-8))) / 100,
+  };
 }
 
 async function load(src) {
@@ -395,11 +406,12 @@ function move(x, y) {
   d.y = Math.round(clamped.y + r.height / 2 - 760);
   refresh();
 }
-// 偏移归零就是默认构图位置，与复位不同的是保留缩放和笔迹。
+// 回到当前模式的构图中心，保留缩放和笔迹。
 function center() {
   const d = draft.value;
-  d.x = 0;
-  d.y = 0;
+  const { x, y } = placement(d.ratio, d.src, d.full);
+  d.x = x;
+  d.y = y;
   refresh();
 }
 function setOffset(axis, input) {
