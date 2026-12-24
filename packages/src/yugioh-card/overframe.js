@@ -1,8 +1,41 @@
 import { Canvas, Group, Rect } from 'leafer-unified';
 import { overframeRect } from './overframe-layout.js';
+import { edgeWidth, paintEdge } from './overframe-edge.js';
 
 const width = 1394;
 const height = 2031;
+
+// 边框与插画分层。拖动和画笔只重画遮罩，外沿仅在换色或切换圆角时重绘。
+export class OverframeEdge extends Canvas {
+  constructor() {
+    super({ width, height, pixelRatio: 1, zIndex: 19 });
+  }
+
+  renderEdge(colors, rounded) {
+    const key = colors.join('') + rounded;
+    if (this.paintKey === key) return;
+    paintEdge(this.context, width, height, rounded, colors);
+    this.paint();
+    this.paintKey = key;
+  }
+}
+
+// 从插画内框外侧逐渐露出底卡，避免全幅插画中间出现硬边方框。
+function blendArtwork(ctx, pendulum) {
+  const fade = (gradient, length, stops) => {
+    stops.forEach((position, index) => gradient.addColorStop(position / length,
+      index === 0 || index === 3 ? 'transparent' : '#fff'));
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, width, height);
+  };
+  const side = pendulum ? 70 : 133;
+  ctx.save();
+  fade(ctx.createLinearGradient(0, 0, width, 0), width, [edgeWidth, side, width - side, width - edgeWidth]);
+  ctx.globalCompositeOperation = 'destination-in';
+  fade(ctx.createLinearGradient(0, 0, 0, height), height,
+    pendulum ? [210, 338, 1264, 1277] : [210, 338, 1469, 1505]);
+  ctx.restore();
+}
 
 // 全幅铺底和效果栏透明度使用相同的内沿，避免卡框透明度叠加到灵摆上栏。
 function fillTextPanels(ctx, pendulum) {
@@ -30,14 +63,17 @@ function protectPanelFrames(ctx, pendulum) {
   corners(1897);
 }
 
-function paintMask(ctx, settings, rect, pendulum, radius, guide) {
+function paintMask(ctx, settings, rect, pendulum, radius, guide, hasEdge) {
   ctx.clearRect(0, 0, width, height);
   ctx.save();
   ctx.fillStyle = ctx.strokeStyle = '#fff';
   // 整幅插画仍能透出底卡的颜色与原画框。涂出的轮廓始终使用原图的透明度。
   if (settings.full) {
+    if (settings.softFrame && !settings.src) blendArtwork(ctx, pendulum);
+    // 替换外沿时，背景止于外沿内侧。透明前景和手绘选区仍可越过外沿。
+    const inset = hasEdge && !settings.src ? edgeWidth : 0;
     ctx.globalAlpha = 1 - (settings.frameOpacity ?? 0);
-    ctx.fillRect(0, 0, width, height);
+    ctx.fillRect(inset, inset, width - 2 * inset, height - 2 * inset);
     ctx.globalAlpha = 1;
     fillTextPanels(ctx, pendulum);
   }
@@ -97,14 +133,14 @@ export class OverframeLayer extends Group {
     this.add(this.art);
   }
 
-  renderArt(data, guide = false) {
+  renderArt(data, guide, hasEdge) {
     const settings = data.overframe;
     const pendulum = data.type === 'pendulum';
     const rect = overframeRect(settings, pendulum);
     const url = settings.src || data.image;
     this.art.set(rect);
     if (this.art.fill?.url !== url) this.art.fill = { type: 'image', url, mode: 'stretch' };
-    paintMask(this.stencil.context, settings, rect, pendulum, data.radius, guide);
+    paintMask(this.stencil.context, settings, rect, pendulum, data.radius, guide, hasEdge);
     this.stencil.paint();
   }
 }

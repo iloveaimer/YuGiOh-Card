@@ -22,7 +22,7 @@ test('仅有独立前景的卡片，列表缩略图与整套校对使用同一�
 
 test('单卡和套卡往返保留笔迹、独立透明前景及隐藏状态，不改变普通卡', () => {
   const src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+yRZkAAAAASUVORK5CYII=';
-  const foreground = { ...layer, enabled: false, src, full: true, strokes: [] };
+  const foreground = { ...layer, enabled: false, src, full: true, strokes: [], edge: 'rainbow', softFrame: false };
   const cards = [
     { ...defaults, name: '青眼白龙', image: 'blue-eyes.jpg', overframe: layer },
     { ...defaults, name: '强欲之壶', type: 'spell', overframe: foreground },
@@ -38,6 +38,7 @@ test('拒绝异常出框参数、无效前景和不成对的笔迹坐标，整�
   const first = { name: '普通卡' };
   for (const change of [
     { enabled: 'true' }, { full: 1 }, { opacity: 1.1 }, { ratio: 0 }, { x: NaN }, { y: Infinity },
+    { edge: 'unknown' }, { edge: ['prism'] }, { softFrame: 'true' },
     { zoom: -1 }, { src: 'https://example.com/foreground.png' }, { src: 'data:image/svg+xml;base64,AA==' },
     { strokes: null }, { strokes: [null] }, { strokes: [{ ...stroke, erase: 0 }] },
     { src: 'data:image/png;base64,AA==' }, { frameOpacity: -1 }, { strokes: [{ ...stroke, polygon: true }] },

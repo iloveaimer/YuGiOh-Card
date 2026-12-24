@@ -2,7 +2,8 @@ import { Group, Image, Rect, Text } from 'leafer-unified';
 import { Card } from '../card/index.js';
 import { CompressText } from '../compress-text/index.js';
 import { collectFontFamilies, formatAstralText, numberToFull } from '../utils/index.js';
-import { OverframeLayer } from './overframe.js';
+import { OverframeEdge, OverframeLayer } from './overframe.js';
+import { edgeColors } from './overframe-edge.js';
 import scStyle from './style/sc-style.js';
 import tcStyle from './style/tc-style.js';
 import jpStyle from './style/jp-style.js';
@@ -65,6 +66,7 @@ export class YugiohCard extends Card {
   spellTrapLeaf = null;
   imageLeaf = null;
   maskLeaf = null;
+  overframeEdgeLeaf = null;
   overframeLeaf = null;
   pendulumLeaf = null;
   pendulumDescriptionLeaf = null;
@@ -339,13 +341,16 @@ export class YugiohCard extends Card {
   }
 
   drawOverframe(guide = false) {
+    const colors = this.hasOverframe && edgeColors(this.data, this.data.overframe.edge);
+    if (this.overframeEdgeLeaf) this.overframeEdgeLeaf.visible = !!colors;
+    if (colors) this.leaf('overframeEdgeLeaf', OverframeEdge).renderEdge(colors, this.data.radius);
     if (!this.hasOverframe) {
       if (this.overframeLeaf) this.overframeLeaf.visible = false;
       return;
     }
     const layer = this.leaf('overframeLeaf', OverframeLayer);
     layer.visible = true;
-    layer.renderArt(this.data, guide);
+    layer.renderArt(this.data, guide, !!colors);
   }
 
   drawPendulum() {

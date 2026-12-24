@@ -1,8 +1,11 @@
+import { edgeStyles } from '../../packages/src/yugioh-card/overframe-edge.js';
 import { cardIcon } from './card-symbols.js';
 
 function validOverframe(layer) {
   const between = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
   if (typeof layer.enabled !== 'boolean' || typeof layer.full !== 'boolean' ||
+      (layer.edge != null && !edgeStyles.includes(layer.edge)) ||
+      (layer.softFrame != null && typeof layer.softFrame !== 'boolean') ||
       typeof layer.src !== 'string' || (layer.src && !/^data:image\/(?:png;base64,iVBORw0KGgo|webp;base64,UklGR)[a-zA-Z0-9+/]+={0,2}$/.test(layer.src)) ||
       !between(layer.ratio, 0.1, 10) || !between(layer.zoom, 0.1, 4) ||
       !between(layer.x, -6000, 6000) || !between(layer.y, -6000, 6000) ||
