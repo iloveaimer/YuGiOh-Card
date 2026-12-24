@@ -1,6 +1,6 @@
 // 在网页构建产物上核对出框、撤销及套卡切换。使用内置示例和本地透明图片。
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { unzipSync } from 'fflate';
 import { PDFDocument } from 'pdf-lib';
 import { chromium } from 'playwright';
@@ -49,18 +49,56 @@ try {
   await checkArtworkActions(4);
   const base = await readCard();
   await open();
+  await click('虹彩');
   await click('全幅出框');
+  assert.equal(await dialog.getByLabel('柔化内框').isChecked(), true);
+  await dialog.getByLabel('垂直偏移').fill('0');
+  await click('居中');
+  assert.equal(await dialog.getByLabel('垂直偏移').inputValue(), '256');
+  await click('局部出框');
+  assert.equal(await dialog.getByRole('button', { name: '虹彩' }).getAttribute('aria-pressed'), 'true');
   await click('取消');
   assert.deepEqual(await readCard(), base);
   await open();
   await click('应用');
   const sample = await readCard();
+  assert.equal(sample.overframe.edge, 'prism');
   assert.equal(sample.image, base.image);
   assert.equal(sample.overframe.strokes.length, 5);
   assert.ok(sample.overframe.strokes.every(stroke => stroke.polygon));
   const image = await download('导出图片');
   assert.ok(image.length > 1000000);
   await capture('sample');
+  // 擦除选区还未闭合时，用快捷键切换工具也必须保留原来的擦除方向。
+  await open();
+  await stage.press('l');
+  await click('擦除');
+  await stage.click({ position: { x: 70, y: 75 } });
+  await stage.press('Enter');
+  assert.equal(await stage.locator('circle').count(), 1);
+  await stage.click({ position: { x: 110, y: 75 } });
+  await stage.click({ position: { x: 100, y: 110 } });
+  await stage.press('b');
+  await stage.hover({ position: { x: 90, y: 95 } });
+  const brushWidth = () => stage.locator('i').evaluate(el => el.getBoundingClientRect().width);
+  const before = await brushWidth();
+  await stage.press(']');
+  assert.ok(await brushWidth() > before);
+  await dialog.getByLabel('辅助底图').uncheck();
+  await click('应用');
+  const last = (await readCard()).overframe.strokes.at(-1);
+  assert.ok(last.erase && last.polygon);
+  await open();
+  await click('撤销笔画');
+  await click('勾边');
+  await stage.click({ position: { x: 70, y: 75 } });
+  await dialog.locator('input[type=file]').setInputFiles('src/assets/yugioh-card/yugioh/image/attribute-light.png');
+  await click('用当前卡图');
+  assert.equal(await stage.locator('circle').count(), 1);
+  await click('清除选点');
+  assert.ok(await dialog.getByRole('button', { name: '重做笔画' }).isEnabled());
+  await click('应用');
+  assert.deepEqual(await readCard(), sample);
   await open();
   await click('全幅出框');
   await click('局部出框');
@@ -91,8 +129,11 @@ try {
 
   await open();
   await click('全幅出框');
+  await click('珠光');
   await click('应用');
-  assert.ok((await readCard()).overframe.full);
+  const full = (await readCard()).overframe;
+  assert.ok(full.full && full.softFrame);
+  assert.equal(full.edge, 'pearl');
   await capture('full');
   await button('套卡制作').click();
   await button('插画').click();
@@ -102,8 +143,10 @@ try {
   await dialog.locator('input[type=file]').setInputFiles('src/assets/yugioh-card/yugioh/image/attribute-light.png');
   await dialog.getByText('用当前卡图').waitFor();
   await click('局部出框');
+  await click('银箔');
   await click('应用');
   const art = (await readCard()).overframe;
+  assert.equal(art.edge, 'silver');
   assert.match(art.src, /^data:image\/(png|webp);base64,/);
   await page.locator('.card-entry').nth(1).click();
   assert.equal((await readCard()).overframe, undefined);
@@ -118,7 +161,7 @@ try {
   await button('批量导出').click();
   const bundle = unzipSync(await download('打包 PNG 为 ZIP'));
   assert.equal(Object.keys(bundle).length, 3);
-  // 下载和打包分别使用 data URL 与 Blob，PNG 编码可能不同，应比对解码后的像素。
+  // 检查编码后实际可见的卡面，包括外沿半透明的圆角。
   const pixels = async bytes => {
     const img = await loadImage(Buffer.from(bytes));
     assert.deepEqual([img.width, img.height], [697, 1015]);
@@ -127,6 +170,10 @@ try {
     return Buffer.from(ctx.getImageData(0, 0, img.width, img.height).data);
   };
   const [one, zipped] = await Promise.all([single, Object.values(bundle)[0]].map(pixels));
+  if (process.env.EDITOR_SCREENSHOTS) {
+    await writeFile('output/overframe-single.png', single);
+    await writeFile('output/overframe-zip.png', Object.values(bundle)[0]);
+  }
   assert.ok(one.equals(zipped), '同一张出框卡在单卡和套卡中的 PNG 像素应一致');
   await button('批量导出').click();
   await button('A4 打印 / PDF').click();
@@ -134,10 +181,16 @@ try {
   const pdf = await PDFDocument.load(await download('下载 PDF'));
   assert.equal(pdf.getPageCount(), 1);
   await open();
-  await page.setViewportSize({ width: 390, height: 800 });
-  assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await click('勾边');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    assert.ok(await dialog.evaluate(el => {
+      const rect = selector => el.querySelector(selector).getBoundingClientRect();
+      return el.scrollWidth <= el.clientWidth && rect('.art-stage').bottom <= rect('.controls').top &&
+        rect('.actions').bottom <= el.getBoundingClientRect().bottom;
+    }), '手机上画布、操作区和应用按钮应各自可见且不重叠');
+  }
   await click('取消');
-  await page.setViewportSize({ width: 320, height: 800 });
   await checkArtworkActions(2);
   assert.deepEqual(errors, []);
   console.log('出框示范、模式切换、勾边、擦除、撤销重做、移动、PNG、独立前景、套卡隔离、ZIP 与 PDF 检查通过');
