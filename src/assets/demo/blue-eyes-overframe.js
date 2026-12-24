@@ -42,7 +42,7 @@ const contours = [
 export function blueEyesOverframe() {
   return {
     enabled: true, src: '', full: false, ratio: 1, zoom: 1.15, x: 4, y: 103,
-    opacity: 0.81, frameOpacity: 0.42,
+    opacity: 0.81, frameOpacity: 0.42, edge: 'prism',
     strokes: contours.map(points => ({
       polygon: true, erase: false, points: points.map(n => Math.round(n / 1248 * 10000) / 10000),
     })),

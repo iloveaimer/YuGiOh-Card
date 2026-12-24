@@ -150,6 +150,10 @@
               >
                 {{ t('artTool_' + id) }}
               </button>
+              <label class="guide">
+                <input v-model="guide" type="checkbox" @change="refresh">
+                {{ t('artGuide') }}
+              </label>
             </div>
             <template v-if="tool === 'polygon'">
               <div class="buttons">
@@ -226,6 +230,28 @@
             >
             <output>{{ Math.round(draft.opacity * 100) }}%</output>
           </label>
+          <div class="edge-options">
+            <div class="edge-heading">
+              <span>{{ t('overframeEdge') }}</span>
+              <label v-if="draft.full && !draft.src">
+                <input v-model="draft.softFrame" type="checkbox" @change="refresh">
+                {{ t('softenFrame') }}
+              </label>
+            </div>
+            <div class="edges" role="group" :aria-label="t('overframeEdge')">
+              <button
+                v-for="style in edgeStyles"
+                :key="style"
+                type="button"
+                :title="style === 'prism' ? t('prismHint') : undefined"
+                :aria-pressed="(draft.edge || 'original') === style"
+                @click="draft.edge = style; refresh()"
+              >
+                <i :style="{ background: edgePreview(style) }" />
+                {{ t('edge_' + style) }}
+              </button>
+            </div>
+          </div>
           <div class="note">
             <p class="hint">{{ t(tool === 'polygon' ? 'polygonHint' : brushing ? 'brushHint' : 'overframeMoveHint') }}</p>
             <el-button text size="small" @click="reset">{{ t('cropReset') }}</el-button>
@@ -247,6 +273,7 @@ import { Delete, PictureFilled, RefreshLeft, RefreshRight, Upload } from '@eleme
 import { computed, onBeforeUnmount, ref, toRaw } from 'vue';
 import { YugiohCard } from 'yugioh-card';
 import { overframeRect } from '../../packages/src/yugioh-card/overframe-layout.js';
+import { edgeColors, edgeStyles } from '../../packages/src/yugioh-card/overframe-edge.js';
 import { blueEyesOverframe } from '@/assets/demo/blue-eyes-overframe.js';
 import blueEyes from '@/assets/image/blue-eyes-old.jpg';
 import { readImage } from '@/utils/read-image.js';
@@ -269,12 +296,18 @@ const tools = [
 ];
 const tool = ref('move');
 const direction = ref('paint');
+const guide = ref(true);
 const vertices = ref([]);
 const brushing = computed(() => tool.value === 'brush');
 const size = ref(100);
 const error = ref(false);
 const loading = ref(false);
 let card, pointer, frame, alternate, savedArt, request = 0;
+
+function edgePreview(style) {
+  const palette = edgeColors(card.data, style) || ['#2a293f', '#747d9b', '#242540'];
+  return 'linear-gradient(120deg, ' + palette.join(',') + ')';
+}
 
 function dispose() {
   request++;
@@ -283,6 +316,7 @@ function dispose() {
   card?.leafer.destroy();
   card = null;
   alternate = savedArt = null;
+  guide.value = true;
   view.value?.replaceChildren();
   draft.value = null;
   vertices.value = [];
@@ -366,6 +400,7 @@ async function load(src) {
     start({
       src: url, ratio, ...placement(ratio, url, true), full: true, enabled: true,
       frameOpacity: url ? 0 : 0.42, opacity: draft.value?.opacity ?? 0.82, strokes: [],
+      edge: draft.value?.edge || 'original', softFrame: !url,
     });
   } catch {
     if (id === request) error.value = true;
@@ -383,7 +418,7 @@ function refresh() {
   if (frame) return;
   frame = requestAnimationFrame(() => {
     frame = null;
-    if (card && draft.value) card.drawOverframe(tool.value !== 'move');
+    if (card && draft.value) card.drawOverframe(guide.value && tool.value !== 'move');
   });
 }
 function setTool(id) {
@@ -399,7 +434,9 @@ function chooseMode(full) {
   // 两种模式的默认构图和笔迹用途不同，试用另一种再切回来仍可继续编辑。
   const current = { layer: toRaw(d), future: future.value };
   const next = alternate;
-  start(next?.layer || { ...current.layer, ...placement(d.ratio, d.src, full), full, strokes: [] });
+  start(next ? { ...next.layer, edge: d.edge } : {
+    ...current.layer, ...placement(d.ratio, d.src, full), full, strokes: [], softFrame: full && !d.src,
+  });
   if (next) future.value = next.future;
   alternate = current;
   if (!full && !next) setTool('brush');
@@ -631,7 +668,7 @@ onBeforeUnmount(dispose);
   color: inherit;
   background: var(--el-bg-color);
 }
-.controls { display: grid; gap: 14px; width: 320px; }
+.controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: 342px; }
 .controls p { font-size: 13px; line-height: 1.6; margin: 0; color: var(--el-text-color-secondary); }
 .buttons button:not(.el-button) {
   flex: 1;
@@ -736,8 +773,47 @@ onBeforeUnmount(dispose);
 .options .buttons { justify-content: flex-start; }
 /* 涂出/擦除是笔刷方向，宽度按内容收，不与上方的出框模式抢同一视觉层级。 */
 .options .buttons button { flex: 0 0 auto; min-width: 74px; padding-inline: 12px; }
+.options .guide { margin-left: auto; }
+.edge-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 20px;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+.edges {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+.edges button {
+  display: grid;
+  gap: 5px;
+  padding: 5px 2px;
+  font-size: 12px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--el-border-color);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.edges button:hover { border-color: var(--el-color-primary); }
+.edges button[aria-pressed=true] {
+  color: var(--el-color-primary-dark-2);
+  border-color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+}
+.edges i {
+  height: 12px;
+  border-radius: 3px;
+  margin: 0 3px;
+  box-shadow: inset 0 0 0 1px #0001;
+}
 .hint { min-height: 3.2em; }
-label input { flex: 1; min-width: 50px; accent-color: var(--el-color-primary); }
+label input { flex: 1; min-width: 0; accent-color: var(--el-color-primary); }
+label input[type=checkbox] { flex: none; margin: 0; }
+.edge-heading label, .guide { gap: 5px; cursor: pointer; font-size: 12px; }
 output { font-variant-numeric: tabular-nums; width: 5ch; text-align: right; }
 .actions { justify-content: flex-end; }
 .actions .el-button, .buttons .el-button { margin: 0; }
