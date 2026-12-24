@@ -83,7 +83,8 @@
             v-if="image && draft?.src"
             size="small"
             text
-            @click="load('')"
+            :disabled="loading"
+            @click="useArtwork"
           >
             {{ t('useArtwork') }}
           </el-button>
@@ -273,7 +274,7 @@ const brushing = computed(() => tool.value === 'brush');
 const size = ref(100);
 const error = ref(false);
 const loading = ref(false);
-let card, pointer, frame, alternate, request = 0;
+let card, pointer, frame, alternate, savedArt, request = 0;
 
 function dispose() {
   request++;
@@ -281,7 +282,7 @@ function dispose() {
   frame = pointer = cursor.value = null;
   card?.leafer.destroy();
   card = null;
-  alternate = null;
+  alternate = savedArt = null;
   view.value?.replaceChildren();
   draft.value = null;
   vertices.value = [];
@@ -304,6 +305,8 @@ function open() {
 
 function start(layer) {
   alternate = null;
+  error.value = false;
+  cursor.value = null;
   draft.value = layer;
   vertices.value = [];
   future.value = [];
@@ -328,6 +331,19 @@ function placement(ratio, subject, full) {
   };
 }
 
+// 试用独立前景后切回原图，继续原来的构图、笔迹和撤销记录。
+function useArtwork() {
+  if (!savedArt) return load('');
+  start(savedArt.layer);
+  alternate = savedArt.alternate;
+  future.value = savedArt.future;
+  vertices.value = savedArt.vertices;
+  tool.value = savedArt.tool;
+  direction.value = savedArt.direction;
+  savedArt = null;
+  refresh();
+}
+
 async function load(src) {
   const id = ++request;
   loading.value = true;
@@ -341,9 +357,15 @@ async function load(src) {
     if (id !== request) return;
     const ratio = img.naturalWidth / img.naturalHeight;
     if (ratio < 0.1 || ratio > 10 || (url && !/^data:image\/(png|webp);base64,/i.test(url))) throw new Error('Invalid artwork');
+    if (url && draft.value && !draft.value.src) {
+      savedArt = {
+        layer: toRaw(draft.value), alternate, future: future.value,
+        vertices: vertices.value, tool: tool.value, direction: direction.value,
+      };
+    }
     start({
       src: url, ratio, ...placement(ratio, url, true), full: true, enabled: true,
-      frameOpacity: url ? 0 : 0.42, opacity: 0.82, strokes: [],
+      frameOpacity: url ? 0 : 0.42, opacity: draft.value?.opacity ?? 0.82, strokes: [],
     });
   } catch {
     if (id === request) error.value = true;
