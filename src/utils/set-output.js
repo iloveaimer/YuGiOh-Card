@@ -1,3 +1,4 @@
+import { downloadBlob } from './download-blob.js';
 import { cardSize, cardsPerPage, printSlot, sheet } from './print-layout.js';
 
 // PNG 本身已压缩。以存储模式逐张写入并交给 Blob，避免再压缩和整包拷贝。
@@ -108,11 +109,5 @@ export async function outputCards({ format, cropMarks }, items, title) {
   if (format === 'print') return printCards(items, title, cropMarks);
   if (format !== 'zip' && format !== 'pdf') throw new TypeError('Unsupported output format');
   const blob = format === 'zip' ? await makeZip(items) : await makePdf(items, title, cropMarks);
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = `${title}.${format}`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  downloadBlob(blob, `${title}.${format}`);
 }

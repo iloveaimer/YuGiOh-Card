@@ -1,3 +1,4 @@
+import { downloadBlob } from './download-blob.js';
 import { clampExportRatio } from './export-size.js';
 
 export const cardFileName = (name, fallback = '卡片') =>
@@ -23,8 +24,8 @@ async function renderCard(Card, resourcePath, data, scale, target) {
       screenshot: true,
       scale: ratio * card.leafer.pixelRatio,
       pixelRatio: 1,
-      // 文件名会触发 Leafer 的自动下载，裸格式名则返回 Blob 供打包或打印。
-      blob: !target.includes('.'),
+      // 单卡和 ZIP 走同一条编码路径，避免透明圆角在两次导出时出现舍入色差。
+      blob: true,
       ...(target === 'jpg' && { fill: '#fff', quality: 0.95 }),
     });
     // Leafer 也可能通过已兑现的 Promise 返回失败标记。
@@ -36,7 +37,8 @@ async function renderCard(Card, resourcePath, data, scale, target) {
 }
 
 export async function exportCardPng(Card, resourcePath, data, scale, fileName = cardFileName(data.name)) {
-  const result = await renderCard(Card, resourcePath, data, scale, `${fileName}.png`);
+  const result = await renderCard(Card, resourcePath, data, scale, 'png');
+  downloadBlob(result.image, `${fileName}.png`);
   return result.downscaled;
 }
 
