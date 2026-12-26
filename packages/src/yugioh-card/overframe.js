@@ -20,20 +20,46 @@ export class OverframeEdge extends Canvas {
   }
 }
 
-// 从插画内框外侧逐渐露出底卡，避免全幅插画中间出现硬边方框。
-function blendArtwork(ctx, pendulum) {
-  const fade = (gradient, length, stops) => {
-    stops.forEach((position, index) => gradient.addColorStop(position / length,
-      index === 0 || index === 3 ? 'transparent' : '#fff'));
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, width, height);
-  };
+function fade(ctx, horizontal, stops) {
+  const length = horizontal ? width : height;
+  const gradient = ctx.createLinearGradient(0, 0, horizontal ? width : 0, horizontal ? 0 : height);
+  stops.forEach((position, index) => gradient.addColorStop(position / length,
+    index === 0 || index === 3 ? 'transparent' : '#fff'));
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, width, height);
+}
+
+// 局部和全幅共用内框渐变。先铺底，再画选区，让角、翼尖等轮廓保持清晰。
+function blendArtwork(ctx, pendulum, opacity) {
   const side = pendulum ? 70 : 133;
   ctx.save();
-  fade(ctx.createLinearGradient(0, 0, width, 0), width, [edgeWidth, side, width - side, width - edgeWidth]);
+  ctx.globalAlpha = opacity;
+  fade(ctx, true, [edgeWidth, side, width - side, width - edgeWidth]);
+  ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'destination-in';
-  fade(ctx.createLinearGradient(0, 0, 0, height), height,
-    pendulum ? [210, 338, 1264, 1277] : [210, 338, 1469, 1505]);
+  fade(ctx, false, pendulum ? [210, 338, 1264, 1277] : [210, 338, 1469, 1505]);
+  ctx.restore();
+}
+
+// 方图或横图缩小、偏移后，沿图像实际边缘收淡，避免露出整条直切边。
+// 渐变只占用插画窗以外的空间，不能吃掉原画或用户手绘的轮廓。
+function fadeExposedEdges(ctx, rect, pendulum, inset) {
+  const left = Math.max(0, rect.x);
+  const right = Math.min(width, rect.x + rect.width);
+  const top = Math.max(0, rect.y);
+  const bottom = Math.min(height, rect.y + rect.height);
+  const side = pendulum ? 94 : 170;
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-in';
+  if (left > inset || right < width - inset) {
+    fade(ctx, true, [left, left > inset ? side : left, right < width - inset ? width - side : right, right]);
+  }
+  if (top > inset || bottom < height - inset) {
+    fade(ctx, false, [
+      top, top > inset ? Math.min(top + 180, pendulum ? 364 : 375) : top,
+      bottom < height - inset ? Math.max(bottom - 220, pendulum ? 1264 : 1429) : bottom, bottom,
+    ]);
+  }
   ctx.restore();
 }
 
@@ -63,28 +89,9 @@ function protectPanelFrames(ctx, pendulum) {
   corners(1897);
 }
 
-function paintMask(ctx, settings, rect, pendulum, radius, guide, hasEdge) {
-  ctx.clearRect(0, 0, width, height);
-  ctx.save();
-  ctx.fillStyle = ctx.strokeStyle = '#fff';
-  // 整幅插画仍能透出底卡的颜色与原画框。涂出的轮廓始终使用原图的透明度。
-  if (settings.full) {
-    if (settings.softFrame && !settings.src) blendArtwork(ctx, pendulum);
-    // 替换外沿时，背景止于外沿内侧。透明前景和手绘选区仍可越过外沿。
-    const inset = hasEdge && !settings.src ? edgeWidth : 0;
-    ctx.globalAlpha = 1 - (settings.frameOpacity ?? 0);
-    ctx.fillRect(inset, inset, width - 2 * inset, height - 2 * inset);
-    ctx.globalAlpha = 1;
-    fillTextPanels(ctx, pendulum);
-  }
-  const fillArtwork = () => {
-    if (pendulum) ctx.fillRect(94, 364, 1205, 900);
-    else ctx.fillRect(170, 375, 1054, 1054);
-  };
-  // 透明前景也从内框开始显示；允许擦掉前景的一部分，露出独立的背景。
-  if (settings.src) fillArtwork();
+function paintStrokes(ctx, strokes, rect) {
   ctx.lineCap = ctx.lineJoin = 'round';
-  for (const { points, size, erase, polygon } of settings.strokes) {
+  for (const { points, size, erase, polygon } of strokes) {
     ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
     ctx.beginPath();
     const x = rect.x + points[0] * rect.width;
@@ -103,6 +110,67 @@ function paintMask(ctx, settings, rect, pendulum, radius, guide, hasEdge) {
     }
   }
   ctx.globalCompositeOperation = 'source-over';
+}
+
+function clipCorners(ctx, radius) {
+  if (!radius) return;
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.roundRect(0, 0, width, height, 24);
+  ctx.fill();
+}
+
+// 合并全部选区后再投一次阴影，避免交叠的笔迹各自产生接缝。
+function paintRelief(ctx, selection, strokes, rect, pendulum, radius) {
+  // 借用即将重绘的蒙版，剪掉画到图像范围外的笔迹。
+  selection.clearRect(0, 0, width, height);
+  selection.save();
+  selection.beginPath();
+  selection.rect(rect.x, rect.y, rect.width, rect.height);
+  selection.clip();
+  selection.fillStyle = selection.strokeStyle = '#fff';
+  paintStrokes(selection, strokes, rect);
+  selection.restore();
+  ctx.clearRect(0, 0, width, height);
+  ctx.save();
+  ctx.shadowColor = 'rgba(18, 14, 37, 0.7)';
+  ctx.shadowBlur = 15;
+  ctx.shadowOffsetY = 7;
+  ctx.drawImage(selection.canvas, 0, 0);
+  ctx.restore();
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.drawImage(selection.canvas, 0, 0);
+  ctx.clearRect(0, pendulum ? 1264 : 1505, width, height);
+  clipCorners(ctx, radius);
+  ctx.restore();
+}
+
+function paintMask(ctx, settings, rect, pendulum, radius, guide, hasEdge) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.save();
+  ctx.fillStyle = ctx.strokeStyle = '#fff';
+  // 整幅插画仍能透出底卡的颜色与原画框。涂出的轮廓始终使用原图的透明度。
+  const soft = settings.softFrame && !settings.src;
+  // 局部出框可留一点原画框，全幅则将画框完全融入背景。
+  if (soft) blendArtwork(ctx, pendulum, settings.full ? 1 : 1 - (settings.frameOpacity ?? 0));
+  // 替换外沿时，背景止于外沿内侧。透明前景和手绘选区仍可越过外沿。
+  const inset = hasEdge && !settings.src ? edgeWidth : 0;
+  if (settings.full) {
+    ctx.globalAlpha = 1 - (settings.frameOpacity ?? 0);
+    ctx.fillRect(inset, inset, width - 2 * inset, height - 2 * inset);
+    ctx.globalAlpha = 1;
+    fillTextPanels(ctx, pendulum);
+  }
+  if (soft) fadeExposedEdges(ctx, rect, pendulum, inset);
+  const fillArtwork = () => {
+    if (pendulum) ctx.fillRect(94, 364, 1205, 900);
+    else ctx.fillRect(170, 375, 1054, 1054);
+  };
+  // 透明前景也从内框开始显示；允许擦掉前景的一部分，露出独立的背景。
+  if (settings.src) fillArtwork();
+  paintStrokes(ctx, settings.strokes, rect);
   if (!settings.src) fillArtwork();
   if (guide) {
     ctx.globalAlpha = 0.25;
@@ -114,12 +182,7 @@ function paintMask(ctx, settings, rect, pendulum, radius, guide, hasEdge) {
   ctx.globalAlpha = settings.opacity;
   fillTextPanels(ctx, pendulum);
   ctx.globalAlpha = 1;
-  if (radius) {
-    ctx.globalCompositeOperation = 'destination-in';
-    ctx.beginPath();
-    ctx.roundRect(0, 0, width, height, 24);
-    ctx.fill();
-  }
+  clipCorners(ctx, radius);
   ctx.restore();
 }
 
@@ -138,6 +201,16 @@ export class OverframeLayer extends Group {
     const pendulum = data.type === 'pendulum';
     const rect = overframeRect(settings, pendulum);
     const url = settings.src || data.image;
+    const lift = !guide && settings.softFrame && !settings.src && settings.strokes.some(s => !s.erase);
+    if (lift && !this.relief) {
+      this.relief = new Canvas({ width, height, pixelRatio: 1 });
+      this.addAt(this.relief, 0);
+    }
+    if (this.relief) this.relief.visible = !!lift;
+    if (lift) {
+      paintRelief(this.relief.context, this.stencil.context, settings.strokes, rect, pendulum, data.radius);
+      this.relief.paint();
+    }
     this.art.set(rect);
     if (this.art.fill?.url !== url) this.art.fill = { type: 'image', url, mode: 'stretch' };
     paintMask(this.stencil.context, settings, rect, pendulum, data.radius, guide, hasEdge);
