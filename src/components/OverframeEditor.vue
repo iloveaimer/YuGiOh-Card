@@ -32,34 +32,37 @@
     @keydown="shortcut"
   >
     <div class="layout">
-      <div
-        ref="stage"
-        class="art-stage"
-        :class="{ painting: tool !== 'move' }"
-        tabindex="0"
-        :aria-label="t('overframeHint')"
-        @pointerdown="begin"
-        @pointermove="drag"
-        @pointerleave="cursor = null"
-        @lostpointercapture="finish"
-        @keydown.left.prevent="nudge(-1, 0, $event)"
-        @keydown.right.prevent="nudge(1, 0, $event)"
-        @keydown.up.prevent="nudge(0, -1, $event)"
-        @keydown.down.prevent="nudge(0, 1, $event)"
-      >
-        <div ref="view" class="art-view" />
-        <i v-if="cursor && brushing" :style="{ ...cursor, width: size / 13.94 + '%' }" />
-        <svg v-if="vertices.length" viewBox="0 0 1394 2031" aria-hidden="true">
-          <polygon :points="vertices.join(' ')" />
-          <circle
-            v-for="([x, y], index) in vertices"
-            :key="index"
-            :cx="x"
-            :cy="y"
-            :r="index ? 6 : 13"
-          />
-        </svg>
-      </div>
+      <OverframeViewport v-slot="{ scale, panning }" :active="!!draft" :tool="tool">
+        <div
+          ref="stage"
+          class="art-stage"
+          :class="{ painting: tool !== 'move' }"
+          tabindex="0"
+          :aria-label="t('overframeHint')"
+          @pointerdown="begin"
+          @pointermove="drag"
+          @pointerup="release"
+          @pointerleave="cursor = null"
+          @lostpointercapture="finish"
+          @keydown.left.prevent="nudge(-1, 0, $event)"
+          @keydown.right.prevent="nudge(1, 0, $event)"
+          @keydown.up.prevent="nudge(0, -1, $event)"
+          @keydown.down.prevent="nudge(0, 1, $event)"
+        >
+          <div ref="view" class="art-view" />
+          <i v-if="cursor && brushing && !panning" :style="{ ...cursor, width: size / 13.94 + '%' }" />
+          <svg v-if="vertices.length" viewBox="0 0 1394 2031" aria-hidden="true">
+            <polygon :points="vertices.join(' ')" />
+            <circle
+              v-for="([x, y], index) in vertices"
+              :key="index"
+              :cx="x"
+              :cy="y"
+              :r="(index ? 8 : 14) / scale"
+            />
+          </svg>
+        </div>
+      </OverframeViewport>
       <div class="controls">
         <div class="buttons">
           <input
@@ -74,8 +77,8 @@
             v-if="image === blueEyes && !draft?.src"
             size="small"
             text
-            :disabled="loading"
-            @click="start(blueEyesOverframe())"
+            :disabled="loading || !!vertices.length"
+            @click="usePreset"
           >
             {{ t('blueEyesPreset') }}
           </el-button>
@@ -112,6 +115,7 @@
                 type="button"
                 :aria-label="t('artTool_' + item.id)"
                 :aria-pressed="tool === item.id"
+                :disabled="incomplete && item.id !== 'polygon'"
                 :aria-keyshortcuts="item.key"
                 @click="setTool(item.id)"
               >
@@ -135,7 +139,7 @@
               text
               :icon="RefreshRight"
               :aria-label="t('redoBrush')"
-              :disabled="!future.length || !!vertices.length"
+              :disabled="!canRedo"
               @click="step(true)"
             />
           </div>
@@ -162,7 +166,7 @@
                   size="small"
                   text
                   :disabled="!vertices.length"
-                  @click="vertices = []"
+                  @click="discardPolygon"
                 >
                   {{ t('discardShape') }}
                 </el-button>
@@ -179,25 +183,31 @@
               >
               <output>{{ size }}</output>
             </label>
-            <div v-else class="position">
-              <label v-for="axis in ['x', 'y']" :key="axis">
-                {{ axis.toUpperCase() }}
-                <input
-                  type="number"
-                  step="1"
-                  min="-6000"
-                  max="6000"
-                  :value="draft[axis]"
-                  :aria-label="t(axis === 'x' ? 'artX' : 'artY')"
-                  @change="setOffset(axis, $event.target)"
-                >
-              </label>
-              <el-button size="small" text @click="center">{{ t('cropCenter') }}</el-button>
-            </div>
+            <template v-else>
+              <div class="position">
+                <label v-for="axis in ['x', 'y']" :key="axis">
+                  {{ axis.toUpperCase() }}
+                  <input
+                    type="number"
+                    step="1"
+                    min="-6000"
+                    max="6000"
+                    :value="draft[axis]"
+                    :aria-label="t(axis === 'x' ? 'artX' : 'artY')"
+                    @change="setOffset(axis, $event.target)"
+                  >
+                </label>
+                <el-button size="small" text @click="center">{{ t('cropCenter') }}</el-button>
+              </div>
+              <div v-if="draft.full && !draft.src" class="fit-art">
+                <el-button size="small" @click="fitArt(false)">{{ t('fitSubject') }}</el-button>
+                <el-button size="small" @click="fitArt(true)">{{ t('coverCard') }}</el-button>
+              </div>
+            </template>
           </div>
           <div class="rule" />
           <label>
-            {{ t('cropZoom') }}
+            {{ t('artScale') }}
             <input
               type="range"
               :min="minZoom"
@@ -208,8 +218,8 @@
             >
             <output>{{ Math.round(draft.zoom * 100) }}%</output>
           </label>
-          <label v-if="draft.full">
-            {{ t('frameOpacity') }}
+          <label v-if="draft.full || (!draft.src && draft.softFrame)">
+            {{ t(draft.full ? 'frameOpacity' : 'artFrameOpacity') }}
             <input
               type="range"
               min="0"
@@ -233,7 +243,7 @@
           <div class="edge-options">
             <div class="edge-heading">
               <span>{{ t('overframeEdge') }}</span>
-              <label v-if="draft.full && !draft.src">
+              <label v-if="!draft.src">
                 <input v-model="draft.softFrame" type="checkbox" @change="refresh">
                 {{ t('softenFrame') }}
               </label>
@@ -253,13 +263,23 @@
             </div>
           </div>
           <div class="note">
-            <p class="hint">{{ t(tool === 'polygon' ? 'polygonHint' : brushing ? 'brushHint' : 'overframeMoveHint') }}</p>
-            <el-button text size="small" @click="reset">{{ t('cropReset') }}</el-button>
+            <p class="hint">{{ t(incomplete ? 'polygonPending' : tool === 'polygon' ? 'polygonHint' : brushing ? 'brushHint' : 'overframeMoveHint') }}</p>
+            <el-button
+              text
+              size="small"
+              :disabled="!!vertices.length"
+              @click="reset"
+            >
+              {{ t('cropReset') }}
+            </el-button>
           </div>
         </template>
+        <p v-if="pendingMode != null" role="status">
+          {{ t('otherOutlinePending').replace('{mode}', t(pendingMode ? 'fullArt' : 'partialArt')) }}
+        </p>
         <div class="actions">
           <el-button @click="dialog.close()">{{ t('cropCancel') }}</el-button>
-          <el-button type="primary" :disabled="!draft || loading || (vertices.length > 0 && vertices.length < 3)" @click="apply">
+          <el-button type="primary" :disabled="!draft || loading || incomplete || pendingMode != null" @click="apply">
             {{ t('cropApply') }}
           </el-button>
         </div>
@@ -274,8 +294,10 @@ import { computed, onBeforeUnmount, ref, toRaw } from 'vue';
 import { YugiohCard } from 'yugioh-card';
 import { overframeRect } from '../../packages/src/yugioh-card/overframe-layout.js';
 import { edgeColors, edgeStyles } from '../../packages/src/yugioh-card/overframe-edge.js';
+import OverframeViewport from './OverframeViewport.vue';
 import { blueEyesOverframe } from '@/assets/demo/blue-eyes-overframe.js';
 import blueEyes from '@/assets/image/blue-eyes-old.jpg';
+import { overframeComposition } from '@/utils/card-format.js';
 import { readImage } from '@/utils/read-image.js';
 import { t } from '@/i18n';
 
@@ -298,11 +320,14 @@ const tool = ref('move');
 const direction = ref('paint');
 const guide = ref(true);
 const vertices = ref([]);
+const incomplete = computed(() => vertices.value.length > 0 && vertices.value.length < 3);
+const pendingMode = ref(null);
+const canRedo = computed(() => future.value.length > 0 && (!vertices.value.length || !!future.value.at(-1).vertex));
 const brushing = computed(() => tool.value === 'brush');
 const size = ref(100);
 const error = ref(false);
 const loading = ref(false);
-let card, pointer, frame, alternate, savedArt, request = 0;
+let card, pointer, frame, alternate, baseline, savedArt, request = 0;
 
 function edgePreview(style) {
   const palette = edgeColors(card.data, style) || ['#2a293f', '#747d9b', '#242540'];
@@ -315,7 +340,8 @@ function dispose() {
   frame = pointer = cursor.value = null;
   card?.leafer.destroy();
   card = null;
-  alternate = savedArt = null;
+  alternate = baseline = savedArt = null;
+  pendingMode.value = null;
   guide.value = true;
   view.value?.replaceChildren();
   draft.value = null;
@@ -328,25 +354,42 @@ function dispose() {
 function open() {
   emit('open');
   dialog.value.showModal();
-  const data = { ...props.readCard(), overframe: null, scale: 0.6 };
+  const data = { ...props.readCard(), overframe: null, scale: 1 };
   card = new YugiohCard({ view: view.value, resourcePath: props.resourcePath, data });
   if (props.layer) {
-    const value = toRaw(props.layer);
+    const { alternate: other, ...value } = toRaw(props.layer);
     start({ frameOpacity: 0, ...value, enabled: true, strokes: [...value.strokes] });
+    if (other) {
+      alternate = { layer: { ...value, ...overframeComposition(other), enabled: true, full: !value.full } };
+    }
   } else if (props.image === blueEyes) start(blueEyesOverframe());
   else if (props.image) load('');
 }
 
-function start(layer) {
-  alternate = null;
+function captureMode() {
+  return {
+    layer: toRaw(draft.value), baseline, future: future.value, vertices: vertices.value,
+    tool: tool.value, direction: direction.value,
+  };
+}
+
+function start(layer, state = {}) {
+  alternate = state.alternate ?? null;
+  pendingMode.value = alternate?.vertices?.length ? alternate.layer.full : null;
+  baseline = state.baseline;
   error.value = false;
   cursor.value = null;
   draft.value = layer;
-  vertices.value = [];
-  future.value = [];
-  tool.value = 'move';
-  direction.value = 'paint';
+  vertices.value = state.vertices ?? [];
+  future.value = state.future ?? [];
+  tool.value = state.tool ?? 'move';
+  direction.value = state.direction ?? 'paint';
   card.setData({ overframe: layer });
+  if (tool.value !== 'move') refresh();
+}
+
+function usePreset() {
+  start(blueEyesOverframe(draft.value?.full), { alternate });
 }
 
 function minimumZoom(ratio, subject) {
@@ -365,17 +408,25 @@ function placement(ratio, subject, full) {
   };
 }
 
+function fitArt(cover) {
+  const d = draft.value;
+  if (cover) {
+    Object.assign(d, placement(d.ratio, false, true));
+  } else {
+    // 优先保留插画左右两侧，底端渐隐在效果栏下。纵向插画仍可铺满卡面。
+    d.softFrame = true;
+    d.zoom = Math.max(1, Math.min(4, Math.ceil(1640 * d.ratio / 1394 * 100) / 100));
+    const { width, height } = bounds();
+    move((1394 - width) / 2, Math.min(0, (2031 - height) / 2));
+  }
+  refresh();
+}
+
 // 试用独立前景后切回原图，继续原来的构图、笔迹和撤销记录。
 function useArtwork() {
   if (!savedArt) return load('');
-  start(savedArt.layer);
-  alternate = savedArt.alternate;
-  future.value = savedArt.future;
-  vertices.value = savedArt.vertices;
-  tool.value = savedArt.tool;
-  direction.value = savedArt.direction;
+  start(savedArt.layer, savedArt);
   savedArt = null;
-  refresh();
 }
 
 async function load(src) {
@@ -392,10 +443,7 @@ async function load(src) {
     const ratio = img.naturalWidth / img.naturalHeight;
     if (ratio < 0.1 || ratio > 10 || (url && !/^data:image\/(png|webp);base64,/i.test(url))) throw new Error('Invalid artwork');
     if (url && draft.value && !draft.value.src) {
-      savedArt = {
-        layer: toRaw(draft.value), alternate, future: future.value,
-        vertices: vertices.value, tool: tool.value, direction: direction.value,
-      };
+      savedArt = { ...captureMode(), alternate };
     }
     start({
       src: url, ratio, ...placement(ratio, url, true), full: true, enabled: true,
@@ -422,6 +470,7 @@ function refresh() {
   });
 }
 function setTool(id) {
+  if (pointer || incomplete.value) return;
   if (id !== tool.value) completePolygon();
   tool.value = id;
   cursor.value = null;
@@ -430,21 +479,23 @@ function setTool(id) {
 function chooseMode(full) {
   const d = draft.value;
   if (d.full === full) return;
-  completePolygon();
-  // 两种模式的默认构图和笔迹用途不同，试用另一种再切回来仍可继续编辑。
-  const current = { layer: toRaw(d), future: future.value };
-  const next = alternate;
-  start(next ? { ...next.layer, edge: d.edge } : {
-    ...current.layer, ...placement(d.ratio, d.src, full), full, strokes: [], softFrame: full && !d.src,
-  });
-  if (next) future.value = next.future;
-  alternate = current;
-  if (!full && !next) setTool('brush');
+  // 切换构图不提交选点，两边都可以接着勾边和重做。
+  const current = captureMode();
+  if (alternate) {
+    start({ ...alternate.layer, edge: d.edge }, { ...alternate, alternate: current });
+  } else {
+    const layer = full && !d.src && props.image === blueEyes
+      ? { ...blueEyesOverframe(true), edge: d.edge, opacity: d.opacity, frameOpacity: d.frameOpacity }
+      : { ...current.layer, ...placement(d.ratio, d.src, full), full, strokes: [], softFrame: full && !d.src };
+    start(layer, { baseline: overframeComposition(layer), tool: full ? 'move' : 'brush', alternate: current });
+  }
 }
 function reset() {
   const d = draft.value;
-  vertices.value = [];
-  Object.assign(d, placement(d.ratio, d.src, d.full), { opacity: 0.82, frameOpacity: d.src ? 0 : 0.42 });
+  discardPolygon();
+  const { x, y, zoom, opacity = 0.82 } = !d.src && props.image === blueEyes
+    ? blueEyesOverframe(d.full) : placement(d.ratio, d.src, d.full);
+  Object.assign(d, { x, y, zoom, opacity, frameOpacity: d.src ? 0 : 0.42 });
   setTool('move');
 }
 
@@ -504,6 +555,10 @@ function pointInArt(x, y, rect) {
   const unit = v => Math.round(v / rect.width * 10000) / 10000;
   return [unit(x - rect.x), unit(y - rect.y)];
 }
+function discardPolygon() {
+  vertices.value = [];
+  future.value = future.value.filter(action => !action.vertex);
+}
 function completePolygon() {
   const path = vertices.value;
   if (path.length >= 3) {
@@ -513,19 +568,27 @@ function completePolygon() {
     future.value = [];
     refresh();
   }
-  vertices.value = [];
+  discardPolygon();
 }
 function begin(event) {
   if (!draft.value || pointer || event.button !== 0) return;
-  stage.value.focus();
+  stage.value.focus({ preventScroll: true });
+  stage.value.setPointerCapture(event.pointerId);
   if (tool.value === 'polygon') {
     const { x, y } = position(event);
     const path = vertices.value;
-    if (path.length >= 3 && Math.hypot(x - path[0][0], y - path[0][1]) < 24) completePolygon();
-    else path.push([x, y]);
+    // 按屏幕像素命中，放大后可在相邻顶点之间精细选点。
+    const radius = (event.pointerType === 'touch' ? 13 : 7) * 1394 / stage.value.getBoundingClientRect().width;
+    let index = path.findIndex(([px, py]) => Math.hypot(x - px, y - py) < radius);
+    const close = index === 0 && path.length >= 3;
+    if (index === -1) {
+      // 清除选点后仍能重做先前的整笔，直到当前选区真正闭合。
+      if (future.value.length) future.value = future.value.filter(action => !action.vertex);
+      index = path.push([x, y]) - 1;
+    }
+    pointer = { id: event.pointerId, index, close, x, y, threshold: radius / 3 };
     return;
   }
-  stage.value.setPointerCapture(event.pointerId);
   const rect = bounds();
   pointer = { ...position(event), rect, id: event.pointerId };
   if (tool.value !== 'move') {
@@ -541,6 +604,13 @@ function drag(event) {
   const { x, y } = position(event);
   if (brushing.value) cursor.value = { left: x / 13.94 + '%', top: y / 20.31 + '%' };
   if (pointer?.id !== event.pointerId) return;
+  if (pointer.index != null) {
+    if (Math.hypot(x - pointer.x, y - pointer.y) < pointer.threshold) return;
+    pointer.threshold = 0;
+    pointer.close = false;
+    vertices.value[pointer.index] = [Math.max(0, Math.min(x, 1394)), Math.max(0, Math.min(y, 2031))];
+    return;
+  }
   const { stroke, rect } = pointer;
   if (!stroke) return move(rect.x + x - pointer.x, rect.y + y - pointer.y);
   const [u, v] = pointInArt(x, y, rect);
@@ -549,22 +619,29 @@ function drag(event) {
   points.push(u, v);
   refresh();
 }
+function release(event) {
+  if (pointer?.id === event.pointerId && pointer.close) completePolygon();
+}
 function finish() {
   pointer = null;
 }
 function step(redo) {
   if (!draft.value || pointer) return;
-  if (vertices.value.length) {
-    if (!redo) vertices.value.pop();
-    return;
-  }
   const { strokes } = draft.value;
-  const [from, to] = redo ? [future.value, strokes] : [strokes, future.value];
-  if (from.length) to.push(from.pop());
+  if (redo) {
+    if (!canRedo.value) return;
+    const action = future.value.pop();
+    if (action.vertex) vertices.value.push(action.vertex);
+    else strokes.push(action.stroke);
+  } else if (vertices.value.length) {
+    future.value.push({ vertex: vertices.value.pop() });
+  } else if (strokes.length) {
+    future.value.push({ stroke: strokes.pop() });
+  }
   refresh();
 }
 function shortcut(event) {
-  if (!draft.value || event.isComposing || event.target.closest?.('input[type=number], textarea, select')) return;
+  if (!draft.value || pointer || event.isComposing || event.target.closest?.('input[type=number], textarea, select')) return;
   const key = event.key.toLowerCase();
   if (event.ctrlKey || event.metaKey) {
     if (!['z', 'y'].includes(key)) return;
@@ -576,7 +653,7 @@ function shortcut(event) {
   if (['v', 'l', 'b'].includes(key)) {
     event.preventDefault();
     setTool({ v: 'move', l: 'polygon', b: 'brush' }[key]);
-    direction.value = 'paint';
+    if (!incomplete.value) direction.value = 'paint';
   } else if (key === 'e' && tool.value === 'brush') {
     event.preventDefault();
     direction.value = 'erase';
@@ -589,12 +666,22 @@ function shortcut(event) {
     completePolygon();
   } else if (key === 'escape' && vertices.value.length) {
     event.preventDefault();
-    vertices.value = [];
+    discardPolygon();
   }
+}
+
+// 只试看了另一种默认构图就切回来时，不给原卡额外写入一份预设。
+function keepAlternate({ layer, baseline }) {
+  if (!baseline) return true;
+  return Object.keys(baseline).some(key => key === 'strokes'
+    ? baseline.strokes.length !== layer.strokes.length || baseline.strokes.some((s, i) => s !== layer.strokes[i])
+    : baseline[key] !== layer[key]);
 }
 function apply() {
   completePolygon();
-  emit('apply', structuredClone(toRaw(draft.value)));
+  const layer = { ...toRaw(draft.value) };
+  if (alternate && keepAlternate(alternate)) layer.alternate = overframeComposition(alternate.layer);
+  emit('apply', structuredClone(layer));
   dialog.value.close();
 }
 onBeforeUnmount(dispose);
@@ -630,15 +717,9 @@ onBeforeUnmount(dispose);
 .layout { display: flex; align-items: center; gap: 24px; padding: 20px; }
 .art-stage {
   position: relative;
-  flex: 1;
-  max-width: 53dvh;
-  aspect-ratio: 1394 / 2031;
-  margin: auto;
-  overflow: hidden;
+  height: 100%;
   background: var(--el-fill-color-light);
-  outline-offset: 3px;
-  touch-action: none;
-  user-select: none;
+  outline: none;
   cursor: grab;
 }
 .art-stage:active { cursor: grabbing; }
@@ -655,9 +736,11 @@ onBeforeUnmount(dispose);
 .art-view { position: absolute; inset: 0; pointer-events: none; }
 .art-view :deep(canvas) { width: 100% !important; height: 100% !important; }
 .art-stage svg { position: absolute; inset: 0; width: 100%; pointer-events: none; }
-.art-stage polygon { fill: #1677ff38; stroke: #fff; stroke-width: 4; stroke-dasharray: 14 7; }
-.art-stage circle { fill: #1677ff; stroke: #fff; stroke-width: 3; }
+.art-stage polygon { fill: #1677ff38; stroke: #fff; stroke-width: 1.3; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
+.art-stage circle { fill: #1677ff; stroke: #fff; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .position { display: flex; gap: 12px; }
+.fit-art { display: flex; gap: 8px; }
+.fit-art .el-button { flex: 1; margin: 0; }
 .position label { min-width: 0; flex: 1; }
 .position .el-button { margin: 0; padding-inline: 6px; flex: none; }
 .position input {
@@ -738,7 +821,8 @@ onBeforeUnmount(dispose);
   font-size: 13px;
   cursor: pointer;
 }
-.tools button:hover { background: var(--el-fill-color-light); }
+.tools button:hover:enabled { background: var(--el-fill-color-light); }
+.tools button:disabled { color: var(--el-text-color-disabled); cursor: default; }
 .tools button[aria-pressed=true] {
   color: var(--el-color-primary);
   border-color: var(--el-color-primary);
@@ -827,7 +911,6 @@ output { font-variant-numeric: tabular-nums; width: 5ch; text-align: right; }
     padding: 12px;
     gap: 12px;
   }
-  .art-stage { flex: none; width: min(100%, 26dvh); }
   .controls {
     width: 100%;
     flex: 0 1 auto;
