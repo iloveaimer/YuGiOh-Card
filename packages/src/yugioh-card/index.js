@@ -1,4 +1,4 @@
-import { Group, Image, Rect, Text } from 'leafer-unified';
+import { ColorConvert, Group, Image, Rect, Text } from 'leafer-unified';
 import { Card } from '../card/index.js';
 import { CompressText } from '../compress-text/index.js';
 import { collectFontFamilies, formatAstralText, numberToFull } from '../utils/index.js';
@@ -22,6 +22,17 @@ import hktfw5Style from './style/hktfw5-style.js';
 import dfgls4Style from './style/dfgls4-style.js';
 import dfgls5Style from './style/dfgls5-style.js';
 import rodinStyle from './style/rodin-style.js';
+
+// 白色与深褐色描边的对比度在相对亮度约 0.2 处交汇。
+function nameOutline(color) {
+  const { r, g, b } = ColorConvert.object(String(color).trim());
+  const linear = channel => {
+    const x = channel / 255;
+    return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  };
+  const light = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  return light < 0.2 ? '#fff' : '#231917';
+}
 
 // 将用户自定义字体覆盖到基础 style（逐层浅拷贝，避免污染模块级单例）
 function applyCustomFonts(style, cf) {
@@ -175,7 +186,9 @@ export class YugiohCard extends Card {
       wordSpacing: name.wordSpacing || 0,
       textAlign: this.data.align || 'left',
       color,
-      outline: this.hasOverframe ? (/^(black|#000(?:000)?)$/i.test(color) ? '#fff' : '#231917') : '',
+      outline: this.hasOverframe ? nameOutline(color) : '',
+      // 渐变主体以第二色为主，注音仍使用单色，分别选择描边。
+      gradientOutline: this.hasOverframe && this.data.gradient ? nameOutline(this.data.gradientColor2) : '',
       gradient: this.data.gradient,
       gradientColor1: this.data.gradientColor1,
       gradientColor2: this.data.gradientColor2,

@@ -83,6 +83,7 @@ export class CompressText extends Group {
       outline: '',
       strokeWidth: 0,
       gradient: false,
+      gradientOutline: '',
       gradientColor1: '#999999',
       gradientColor2: '#ffffff',
       rtFontFamily: 'ygo-tip',
@@ -1493,8 +1494,8 @@ export class CompressText extends Group {
               { offset: gradientStops[4], color: this.gradientColor2 },
             ],
           },
-          stroke: gradientStrokeColor,
-          strokeWidth: fontSize * gradientStrokeWidthRate * this.fontScale,
+          stroke: this.gradientOutline || gradientStrokeColor,
+          strokeWidth: this.gradientOutline ? rubyLeaf.strokeWidth : fontSize * gradientStrokeWidthRate * this.fontScale,
           strokeAlign: 'outside',
           shadow: {
             blur: fontSize * gradientShadowBlurRate * this.fontScale,
