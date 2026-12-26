@@ -45,7 +45,7 @@
         :class="{ active: item.url === image }"
         :aria-label="item.label"
         :aria-pressed="item.url === image"
-        @click="item.url !== image && replace(item.url)"
+        @click="replace(item.url)"
       >
         <img
           :src="item.url"
@@ -57,7 +57,12 @@
         >
       </button>
     </div>
-    <div class="image-actions" role="group" :aria-label="t('artwork')">
+    <div
+      class="image-actions"
+      role="group"
+      :aria-label="t('artwork')"
+      @click.capture="pendingUrl && cancelLoad()"
+    >
       <input
         ref="fileInput"
         hidden
@@ -83,18 +88,20 @@
       <ArtworkCompare v-if="image" :image="image" :original="original" />
       <slot name="actions" />
     </div>
-    <form class="image-url" @submit.prevent="url && replace(url)">
+    <form class="image-url" @submit.prevent="loadUrl">
       <el-input
         v-model.trim="url"
         size="small"
         :aria-label="t('imageUrlPlaceholder')"
         :placeholder="t('imageUrlPlaceholder')"
         clearable
+        @input="pendingUrl && cancelLoad()"
       />
       <el-button
         size="small"
         :icon="Link"
         native-type="submit"
+        :loading="!!pendingUrl"
         :disabled="!url"
       >
         {{ t('confirm') }}
@@ -106,11 +113,12 @@
 
 <script setup>
 import { Close, Link, Loading, Picture, RefreshLeft, Upload } from '@element-plus/icons-vue';
-import { computed, onBeforeUnmount, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, shallowRef } from 'vue';
 import { ElMessage } from 'element-plus';
 import ArtworkCompare from './ArtworkCompare.vue';
 import ArtworkCrop from './ArtworkCrop.vue';
 import { t } from '@/i18n';
+import { normalizeImageUrl } from '@/utils/card-image.js';
 import { readImage } from '@/utils/read-image.js';
 
 const props = defineProps({
@@ -129,30 +137,79 @@ const image = defineModel('image', { type: String });
 const original = defineModel('original', { type: String });
 const emit = defineEmits(['change', 'pending']);
 const url = ref('');
+const pendingUrl = shallowRef(null);
 const revision = ref(0);
 const fileInput = ref(null);
 let request = 0;
 
-function replace(src) {
+function cancelLoad() {
   request++;
+  pendingUrl.value?.removeAttribute('src');
+  pendingUrl.value = null;
+}
+
+function replace(src) {
+  cancelLoad();
+  if (src === image.value) return;
+  url.value = '';
   revision.value++;
   original.value = '';
   image.value = src;
-  url.value = '';
   emit('change');
 }
 
 function applyCrop(src) {
-  request++;
+  cancelLoad();
+  if (src === image.value) return;
   original.value ||= image.value;
   image.value = src;
   emit('change');
 }
 
+function sameArtwork(src, current) {
+  if (!current) return false;
+  if (src === current) return true;
+  if (src.startsWith('data:') || current.startsWith('data:')) return false;
+  try {
+    return new URL(src, document.baseURI).href === new URL(normalizeImageUrl(current), document.baseURI).href;
+  } catch {
+    // 草稿里旧地址格式有误时仍然允许换图。
+    return false;
+  }
+}
+
+async function loadUrl() {
+  if (!url.value || pendingUrl.value) return;
+  cancelLoad();
+  const id = request;
+  const src = normalizeImageUrl(url.value);
+  try {
+    // 重新粘贴裁剪前的链接也保留构图，恢复原图有单独的按钮。
+    if (sameArtwork(src, image.value) || sameArtwork(src, original.value)) {
+      url.value = '';
+      return;
+    }
+    emit('pending');
+    // 按裁剪和出框画布的跨域要求解码，确认可用后再替换当前卡图和选区。
+    const candidate = new Image();
+    pendingUrl.value = candidate;
+    candidate.crossOrigin = 'anonymous';
+    candidate.src = src;
+    await candidate.decode();
+    if (!candidate.naturalWidth || !candidate.naturalHeight) throw new Error('Invalid image size');
+    if (id === request) replace(src);
+  } catch {
+    if (id === request) ElMessage.error(t('imageError'));
+  } finally {
+    if (id === request) pendingUrl.value = null;
+  }
+}
+
 async function loadFile(file) {
   if (!file) return;
+  cancelLoad();
   emit('pending');
-  const id = ++request;
+  const id = request;
   try {
     const src = await readImage(file);
     if (id === request) replace(src);
@@ -166,8 +223,8 @@ function selectFile(event) {
   event.target.value = '';
 }
 
-defineExpose({ loadFile, cancelLoad: () => { request++; } });
-onBeforeUnmount(() => { request++; });
+defineExpose({ loadFile, cancelLoad });
+onBeforeUnmount(cancelLoad);
 </script>
 
 <style scoped>
