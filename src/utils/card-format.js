@@ -1,13 +1,18 @@
 import { edgeStyles } from '../../packages/src/yugioh-card/overframe-edge.js';
 import { cardIcon } from './card-symbols.js';
 
-function validOverframe(layer) {
-  const between = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
-  if (typeof layer.enabled !== 'boolean' || typeof layer.full !== 'boolean' ||
-      (layer.edge != null && !edgeStyles.includes(layer.edge)) ||
-      (layer.softFrame != null && typeof layer.softFrame !== 'boolean') ||
-      typeof layer.src !== 'string' || (layer.src && !/^data:image\/(?:png;base64,iVBORw0KGgo|webp;base64,UklGR)[a-zA-Z0-9+/]+={0,2}$/.test(layer.src)) ||
-      !between(layer.ratio, 0.1, 10) || !between(layer.zoom, 0.1, 4) ||
+const between = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
+const compositionFields = ['x', 'y', 'zoom', 'opacity', 'frameOpacity', 'softFrame', 'strokes'];
+
+// 两种构图共用图源和卡边。笔迹完成后只会整笔添加或移除，拷贝列表即可隔离撤销操作。
+export function overframeComposition(layer) {
+  const { x, y, zoom, opacity, frameOpacity = 0, softFrame = false, strokes } = layer;
+  return { x, y, zoom, opacity, frameOpacity, softFrame, strokes: [...strokes] };
+}
+
+function validComposition(layer) {
+  if ((layer.softFrame != null && typeof layer.softFrame !== 'boolean') ||
+      !between(layer.zoom, 0.1, 4) ||
       !between(layer.x, -6000, 6000) || !between(layer.y, -6000, 6000) ||
       (layer.frameOpacity != null && !between(layer.frameOpacity, 0, 1)) ||
       !between(layer.opacity, 0, 1) || !Array.isArray(layer.strokes)) return false;
@@ -16,6 +21,16 @@ function validOverframe(layer) {
       ? stroke.points.length >= 6 : stroke.polygon == null && between(stroke.size, 0.0001, 3)) &&
     stroke.points.length >= 2 && stroke.points.length % 2 === 0 &&
     stroke.points.every(n => between(n, -100, 100)));
+}
+
+function validOverframe(layer) {
+  if (typeof layer.enabled !== 'boolean' || typeof layer.full !== 'boolean' ||
+      (layer.edge != null && !edgeStyles.includes(layer.edge)) ||
+      typeof layer.src !== 'string' || (layer.src && !/^data:image\/(?:png;base64,iVBORw0KGgo|webp;base64,UklGR)[a-zA-Z0-9+/]+={0,2}$/.test(layer.src)) ||
+      !between(layer.ratio, 0.1, 10) || !validComposition(layer)) return false;
+  const other = layer.alternate;
+  return other == null || (typeof other === 'object' && !Array.isArray(other) &&
+    Object.keys(other).every(key => compositionFields.includes(key)) && validComposition(other));
 }
 
 // 外部卡片数据的字段归一化。
